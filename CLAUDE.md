@@ -1,0 +1,41 @@
+# AgentWeather
+
+Automated weather and air-quality forecasting for Karachi, Pakistan.
+Submission deadline: 5 January 2027. Current phase: 2A (historical backfill,
+see `docs/HISTORICAL_DATA.md`). No model training or dashboard yet.
+
+## Commands (PowerShell, from the repository root)
+
+    .\.venv\Scripts\Activate.ps1
+    python -m unittest discover -s tests          # offline
+    python scripts/check_data_sources.py          # live, small samples
+    python scripts/backfill_history.py            # history, resumable
+    python scripts/measure_forecast_gap.py        # ERA5 vs archived forecasts
+    $env:RUN_LIVE_TESTS = "1"; python -m unittest tests.test_live_data_sources
+
+Python 3.13, standard library only so far. On this Windows machine, HTTPS to
+some hosts needs `$env:CA_BUNDLE_FILE` set to Git's
+`C:\Program Files\Git\usr\ssl\certs\ca-bundle.crt`.
+
+## Layout
+
+- `src/config.py`: settings and redaction. `src/{data,forecasting,agents}/`
+- `scripts/`, `tests/`, `docs/DATA_FEASIBILITY.md` (source facts and limits)
+- `data/raw`, `data/processed`, `models/`
+
+## Rules
+
+- Ask before installing dependencies; install only into `.venv`.
+- Never print, log or commit credentials, or URLs that contain them.
+  `.env` stays untracked. Never ask for secrets in chat.
+- Ask before any billable request or paid subscription. One Call 4.0 calls
+  happen only with `--include-onecall`.
+- Approved sources: OpenWeather and AQICN; OpenAQ is supplementary only.
+  OpenWeather current pollution is approved for Karachi, labelled modelled, on
+  its own 1-5 scale. Open-Meteo is approved as a supplementary, free, non-commercial
+  source for training and inference. Do not add or substitute a source without approval.
+- Never fabricate, interpolate silently, or backfill records that a provider
+  did not return. Keep measured, modelled and forecast data labelled apart.
+- AQI scales (OpenWeather 1-5, US EPA 0-500) are not convertible by multiplying.
+- Offline tests use mocks; live tests stay in `tests/test_live_data_sources.py`.
+- Do not commit or push unless asked.
