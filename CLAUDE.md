@@ -1,8 +1,9 @@
 # AgentWeather
 
 Automated weather and air-quality forecasting for Karachi, Pakistan.
-Submission deadline: 5 January 2027. Current phase: 2A (historical backfill,
-see `docs/HISTORICAL_DATA.md`). No model training or dashboard yet.
+Submission deadline: 5 January 2027. Current phase: 2B (validation and EDA,
+see `docs/EDA_REPORT.md` and `docs/DATA_CONTRACT.md`). No model training,
+Hopsworks or dashboard yet.
 
 ## Commands (PowerShell, from the repository root)
 
@@ -11,6 +12,7 @@ see `docs/HISTORICAL_DATA.md`). No model training or dashboard yet.
     python scripts/check_data_sources.py          # live, small samples
     python scripts/backfill_history.py            # history, resumable
     python scripts/measure_forecast_gap.py        # ERA5 vs archived forecasts
+    python scripts/run_eda.py                     # offline validation and EDA
     $env:RUN_LIVE_TESTS = "1"; python -m unittest tests.test_live_data_sources
 
 Python 3.13, standard library only so far. On this Windows machine, HTTPS to
@@ -37,5 +39,8 @@ some hosts needs `$env:CA_BUNDLE_FILE` set to Git's
 - Never fabricate, interpolate silently, or backfill records that a provider
   did not return. Keep measured, modelled and forecast data labelled apart.
 - AQI scales (OpenWeather 1-5, US EPA 0-500) are not convertible by multiplying.
+- 2026 is the held-out test period: no model or feature selection on it.
+- `gfs_seamless` is a candidate weather input, not the only one; choose per
+  metric on chronological validation.
 - Offline tests use mocks; live tests stay in `tests/test_live_data_sources.py`.
 - Do not commit or push unless asked.

@@ -54,21 +54,19 @@ example about +2 °C in December) recur each year. `best_match` is a mix that
 Open-Meteo can change; its latest-run (day 0) wind bias moved from +0.09 in
 2024 to -1.36 in 2025.
 
-## Recommendation (needs approval)
+## Decision
 
-1. Take weather inputs for training **and** inference from `gfs_seamless`, at
-   the lead matching the forecast horizon. Both sides then share one product, so
-   the ERA5 gap does not create training-serving skew.
-2. Keep ERA5 as the historical reference, not as a model input.
-3. Do not rely on precipitation from any of the three: agreement with ERA5 is
-   low.
+`gfs_seamless` is approved as a **candidate** weather input, not the only one.
+All candidate datasets are kept. The input for each metric is chosen by
+chronological validation on the 2025 folds (see `DATA_CONTRACT.md`).
 
-The choice rests on year-to-year consistency. `gfs_seamless` is **not** the
-closest to ERA5: it is much drier, and matches fewest wet hours. Whether it is
-closer to or further from the real weather is unknown.
+Note that this comparison included 2026, which is now the held-out test year.
+The choice of `gfs_seamless` as a candidate therefore saw test-year inputs.
 
-## Leakage rule for lead times
+## Availability rule for lead times
 
-For forecast time T and target T+h, day N may be used only if h <= 24 x N.
-Runs are published some hours after they start, so a target close to the 24 x N
-limit may not have been available at T. Verify this, or use day N+1 there.
+The earlier rule here ("day N is usable if h <= 24 x N") was wrong: it ignored
+publication delay. `previous_dayN` comes from the last 6-hourly run at or
+before valid time minus 24N hours, and a GFS run is published about 5.4 to 6.5
+hours later. With a 7 hour margin, day N is always safe only up to
+h = 24N - 7. See `DATA_CONTRACT.md` and `src/data/splits.py`.
