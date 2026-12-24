@@ -67,7 +67,11 @@ apply the same availability rule as training, not trust the field name.
 |---|---|---|
 | Training start | 2024-01-22 | forecast leads complete |
 | Validation folds | 2025 Q1, Q2, Q3, Q4 | each trained on everything before it, minus 72 h |
-| Final test | 2026-01-01 to 2026-12-18 | untouched until models are fixed |
+| Retrospective test | 2026-01-01 to 2026-12-18 | no model selection; already inspected |
+
+The planned horizon is **1-24 hours**, so only `previous_day1` and
+`previous_day2` are needed. The 72 h buffer is conservative spacing only; it
+does not handle publication delays, which need per-row availability.
 
 EDA statistics use 2024-01-01 to 2025-12-31 only. Already seen from 2026:
 integrity counts, rainfall totals and the ERA5-forecast gap.

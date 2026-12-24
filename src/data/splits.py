@@ -15,8 +15,11 @@ def _utc(year: int, month: int, day: int) -> datetime:
 
 # Forecast lead columns are complete from 2024-01-21 12:00 UTC.
 TRAIN_START = _utc(2024, 1, 22)
-TEST_START = _utc(2026, 1, 1)  # held out: no model selection on anything after
-EMBARGO_HOURS = 72  # longest planned horizon
+# Retrospective test: already inspected, but no model selection on it.
+TEST_START = _utc(2026, 1, 1)
+# Conservative spacing between periods. The planned horizon is 1-24 h; this
+# does not handle publication delays (use per-feature availability for that).
+EMBARGO_HOURS = 72
 # Rolling-origin validation: each quarter of 2025, trained on all before it.
 VALIDATION_FOLDS = tuple(
     (name, _utc(2025, first, 1), _utc(2025 + (first == 10), (first + 2) % 12 + 1, 1))

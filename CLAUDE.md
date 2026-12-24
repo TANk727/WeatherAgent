@@ -1,9 +1,9 @@
 # AgentWeather
 
 Automated weather and air-quality forecasting for Karachi, Pakistan.
-Submission deadline: 5 January 2027. Current phase: 2B (validation and EDA,
-see `docs/EDA_REPORT.md` and `docs/DATA_CONTRACT.md`). No model training,
-Hopsworks or dashboard yet.
+Submission deadline: 5 January 2027. Current phase: 3A (Hopsworks feasibility, see
+`docs/HOPSWORKS_SETUP.md`). No model training, uploads, remote feature groups,
+agents or dashboard yet.
 
 ## Commands (PowerShell, from the repository root)
 
@@ -39,7 +39,13 @@ some hosts needs `$env:CA_BUNDLE_FILE` set to Git's
 - Never fabricate, interpolate silently, or backfill records that a provider
   did not return. Keep measured, modelled and forecast data labelled apart.
 - AQI scales (OpenWeather 1-5, US EPA 0-500) are not convertible by multiplying.
-- 2026 is the held-out test period: no model or feature selection on it.
+- Forecast horizon is 1-24 hours only.
+- 2026 is a retrospective test period (already inspected): no model or feature
+  selection on it, and do not describe it as unseen.
+- A time buffer between splits does not handle publication delays; filter each
+  feature on when it was available.
+- Connect to Hopsworks only through `src/feature_store/connection.py`, which
+  forces TLS verification.
 - `gfs_seamless` is a candidate weather input, not the only one; choose per
   metric on chronological validation.
 - Offline tests use mocks; live tests stay in `tests/test_live_data_sources.py`.

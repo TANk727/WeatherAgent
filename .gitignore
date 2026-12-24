@@ -28,3 +28,8 @@ models/*
 .pytest_cache/
 *.log
 *.tmp
+
+# Hopsworks SDK key cache and certificates
+.hw_api_key
+*.pem
+*.jks

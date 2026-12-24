@@ -1,2 +1,5 @@
 # Phase 1 uses only the Python standard library (tested on Python 3.13).
 # Add pinned third-party packages here as later phases need them.
+
+# Phase 3A. Matches the server version; see docs/HOPSWORKS_SETUP.md.
+hopsworks[python]==5.2.5
