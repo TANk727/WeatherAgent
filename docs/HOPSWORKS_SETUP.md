@@ -3,7 +3,7 @@
 Checked against official sources on 25 December 2026. `hopsworks` 5.2.5,
 matching the server, is installed in `.venv` (`pip check` clean). The read-only
 check passed: authentication, project access, Feature Store and Model Registry
-handles. No data has been read or written, and nothing created.
+handles. A 24-row write test also passed (see "Write verification").
 
 ## 1. Account and key
 
@@ -39,9 +39,8 @@ without conflicts:
 A dry run does not prove the packages import or work together at run time.
 To undo, delete `.venv` and recreate it.
 
-On Windows the `python` extra skips `hops-deltalake`. Feature groups default
-to the Delta format, so plan to create them with `time_travel_format="HUDI"`
-(to be confirmed by a test insert).
+On Windows the `python` extra skips `hops-deltalake`, so Delta (the SDK
+default) cannot be written. Use `time_travel_format="HUDI"`.
 
 ## 3. Check
 
@@ -56,6 +55,33 @@ The SDK's `login()` defaults to **not verifying** certificates, and the
 connect through `src/feature_store/connection.py`, which forces verification.
 Set `CA_BUNDLE_FILE` if a valid certificate is rejected.
 
+## Write verification (25 December 2026)
+
+    python scripts/verify_hopsworks_write.py            # local checks only
+    python scripts/verify_hopsworks_write.py --write    # insert, read, reinsert
+
+**How a Windows write works:** a Hudi group is a stream group. The SDK sends
+rows to Hopsworks Kafka, and a Spark job on Hopsworks writes the offline table.
+Reads go through the Hopsworks query service. Linux or GitHub Actions is not
+needed.
+
+**Kafka TLS:** the server leaves hostname checking unset, so the SDK turns it
+**off** for Kafka. Every insert must pass `WRITE_OPTIONS` from
+`src/feature_store/weather_reference.py`, which turns it on. All three brokers
+accepted it. Never call `insert()` without it.
+
+| Result | Value |
+|---|---|
+| First insert | 24 inserted, 0 updated; 24 rows read, no differences |
+| Same rows again | 0 inserted, 24 updated; still 24 rows |
+| Jobs | two, both succeeded, roughly 1.5 minutes each |
+| Stored types | double, string, boolean, timestamp (UTC) |
+
+- Groups returned by `get_feature_groups()` have no columns or keys; fetch with
+  `get_feature_group(name, version=1)` before comparing schemas.
+- Statistics are disabled on this group to save compute.
+- Insert in large batches: each insert starts a job.
+
 ## Free tier
 
 The [pricing page](https://www.hopsworks.ai/pricing) lists: $0, one project,
@@ -63,9 +89,10 @@ Feature Store and Model Registry, community support. Model serving is listed
 only under pay-as-you-go. It does **not** state storage, feature group, compute
 or inactivity limits; third-party figures conflict. Check the web UI.
 
-## Proposed feature groups (not created)
+## Feature groups
 
-Defined in `src/feature_store/schemas.py`. All are offline only at first.
+Defined in `src/feature_store/schemas.py`. Only `weather_reference_hourly`
+has been created. All are offline only at first.
 Every group has `event_time`, `available_at`, `available_at_estimated`,
 `source`, `data_type` and `ingested_at`; units are in the column names.
 

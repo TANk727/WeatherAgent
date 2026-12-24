@@ -1,9 +1,9 @@
 # AgentWeather
 
 Automated weather and air-quality forecasting for Karachi, Pakistan.
-Submission deadline: 5 January 2027. Current phase: 3A (Hopsworks feasibility, see
-`docs/HOPSWORKS_SETUP.md`). No model training, uploads, remote feature groups,
-agents or dashboard yet.
+Submission deadline: 5 January 2027. Current phase: 3B done (one test feature group holding
+24 rows; see `docs/PROJECT_STATUS.md`). No full upload, other feature groups,
+model training, agents or dashboard without approval.
 
 ## Commands (PowerShell, from the repository root)
 
@@ -45,7 +45,8 @@ some hosts needs `$env:CA_BUNDLE_FILE` set to Git's
 - A time buffer between splits does not handle publication delays; filter each
   feature on when it was available.
 - Connect to Hopsworks only through `src/feature_store/connection.py`, which
-  forces TLS verification.
+  forces TLS verification. Every Hopsworks insert must pass `WRITE_OPTIONS`
+  (Kafka hostname checking is off in the SDK otherwise).
 - `gfs_seamless` is a candidate weather input, not the only one; choose per
   metric on chronological validation.
 - Offline tests use mocks; live tests stay in `tests/test_live_data_sources.py`.
