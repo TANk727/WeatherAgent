@@ -3,7 +3,8 @@
 Checked against official sources on 25 December 2026. `hopsworks` 5.2.5,
 matching the server, is installed in `.venv` (`pip check` clean). The read-only
 check passed: authentication, project access, Feature Store and Model Registry
-handles. A 24-row write test also passed (see "Write verification").
+handles. A 24-row write test passed, then the full history was uploaded (see
+"Full history").
 
 ## 1. Account and key
 
@@ -82,6 +83,26 @@ accepted it. Never call `insert()` without it.
 - Statistics are disabled on this group to save compute.
 - Insert in large batches: each insert starts a job.
 
+## Full history (25 December 2026)
+
+    python scripts/ingest_history.py            # local validation only
+    python scripts/ingest_history.py --write    # upload what is missing, verify
+
+| Dataset | Rows uploaded | Time incl. verification | New jobs |
+|---|---|---|---|
+| ERA5 | 25,968 (24 already stored, untouched) | 117 s | 1 |
+| CAMS | 26,112 | 127 s | 1 |
+
+A second run uploaded nothing and started no job. See
+`HISTORICAL_DATA.md` for how resuming works.
+
+## Quotas read from the project
+
+Storage and feature store quotas are unset (-1). Compute quota is 60,000,000
+seconds; the used counter still read 0 after five jobs of about 90 s, so it may
+lag or not count them. 1 of 100 Kafka topics is in use. Dollar cost and
+inactivity rules are not exposed.
+
 ## Free tier
 
 The [pricing page](https://www.hopsworks.ai/pricing) lists: $0, one project,
@@ -91,8 +112,8 @@ or inactivity limits; third-party figures conflict. Check the web UI.
 
 ## Feature groups
 
-Defined in `src/feature_store/schemas.py`. Only `weather_reference_hourly`
-has been created. All are offline only at first.
+Defined in `src/feature_store/schemas.py`. Only the two reference groups
+have been created. All are offline only at first.
 Every group has `event_time`, `available_at`, `available_at_estimated`,
 `source`, `data_type` and `ingested_at`; units are in the column names.
 

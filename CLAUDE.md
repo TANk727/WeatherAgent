@@ -1,9 +1,9 @@
 # AgentWeather
 
 Automated weather and air-quality forecasting for Karachi, Pakistan.
-Submission deadline: 5 January 2027. Current phase: 3B done (one test feature group holding
-24 rows; see `docs/PROJECT_STATUS.md`). No full upload, other feature groups,
-model training, agents or dashboard without approval.
+Submission deadline: 5 January 2027. Current phase: 3C done (history is in two reference
+feature groups; see `docs/PROJECT_STATUS.md`). No other feature groups, feature
+engineering, model training, agents or dashboard without approval.
 
 ## Commands (PowerShell, from the repository root)
 

@@ -139,46 +139,49 @@ def validate_rows(rows: list[dict], expected: int) -> None:
         raise SchemaError("rows are not consecutive hours")
 
 
-def to_frame(rows: list[dict]):
+def to_frame(rows: list[dict], group=GROUP):
     import pandas as pd
 
-    frame = pd.DataFrame(rows, columns=list(GROUP.schema))
-    for name, kind in GROUP.schema.items():
+    frame = pd.DataFrame(rows, columns=list(group.schema))
+    for name, kind in group.schema.items():
         if kind == "timestamp":
             frame[name] = pd.to_datetime(frame[name], utc=True).astype("datetime64[us, UTC]")
     return frame
 
 
-def features(feature_class) -> list:
+def features(feature_class, spec=GROUP, descriptions=DESCRIPTIONS) -> list:
     return [
-        feature_class(name=name, type=kind, description=DESCRIPTIONS[name])
-        for name, kind in GROUP.schema.items()
+        feature_class(name=name, type=kind, description=descriptions[name])
+        for name, kind in spec.schema.items()
     ]
 
 
-def get_or_create_group(feature_store, feature_class):
+def get_or_create_group(
+    feature_store, feature_class, spec=GROUP,
+    description=GROUP_DESCRIPTION, descriptions=DESCRIPTIONS,
+):
     """Return (group, existed). Refuses to reuse a group with a different shape."""
     listed = feature_store.get_feature_groups() or []
     for entry in listed:
-        if getattr(entry, "name", None) == GROUP.name and entry.version == GROUP.version:
+        if getattr(entry, "name", None) == spec.name and entry.version == spec.version:
             # Listed entries carry no columns or key; fetch the full group.
-            group = feature_store.get_feature_group(GROUP.name, version=GROUP.version)
+            group = feature_store.get_feature_group(spec.name, version=spec.version)
             actual = {f.name: f.type for f in group.features}
-            if actual != GROUP.schema:
+            if actual != spec.schema:
                 raise SchemaError("existing group has a different schema; not changing it")
-            if list(group.primary_key) != list(GROUP.primary_key) or group.online_enabled:
+            if list(group.primary_key) != list(spec.primary_key) or group.online_enabled:
                 raise SchemaError("existing group has a different key or is online")
             return group, True
     group = feature_store.create_feature_group(
-        name=GROUP.name,
-        version=GROUP.version,
-        description=GROUP_DESCRIPTION,
-        primary_key=list(GROUP.primary_key),
+        name=spec.name,
+        version=spec.version,
+        description=description,
+        primary_key=list(spec.primary_key),
         event_time="event_time",
         online_enabled=False,
         time_travel_format="HUDI",
         statistics_config=False,
-        features=features(feature_class),
+        features=features(feature_class, spec, descriptions),
     )
     return group, False
 
@@ -190,7 +193,9 @@ def insert_rows(group, rows: list[dict]):
     return group.insert(to_frame(rows), operation="upsert", wait=True, write_options=options)
 
 
-def compare(expected: list[dict], actual: list[dict]) -> list[str]:
+def compare(
+    expected: list[dict], actual: list[dict], spec=GROUP, ignore: tuple[str, ...] = ()
+) -> list[str]:
     """Differences between local rows and rows read back, matched by time."""
     problems = []
     if len(actual) != len(expected):
@@ -203,7 +208,9 @@ def compare(expected: list[dict], actual: list[dict]) -> list[str]:
         if other is None:
             problems.append(f"missing {row['event_time'].isoformat()}")
             continue
-        for name, kind in GROUP.schema.items():
+        for name, kind in spec.schema.items():
+            if name in ignore:
+                continue
             a, b = row[name], other.get(name)
             if kind == "double":
                 same = b is not None and math.isclose(a, float(b), abs_tol=1e-9)

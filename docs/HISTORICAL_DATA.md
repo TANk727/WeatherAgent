@@ -86,3 +86,24 @@ with their own labels. They are never converted or combined with `us_aqi`.
 - ERA5: "Generated using Copernicus Climate Change Service information."
 - Air quality: "Contains modified Copernicus Atmosphere Monitoring Service
   information."
+
+## Hopsworks copies
+
+`scripts/ingest_history.py` uploads the two reference CSVs.
+
+- Local files are checked first: units, types, ranges, no missing values,
+  unique consecutive UTC hours.
+- The server is the record of progress. Each run uploads only hours that are
+  not stored, in one batch per dataset, then reads everything back.
+- A stored row that differs from the local file stops the run. Nothing is
+  overwritten or deleted, so **revised ERA5 or CAMS values are not applied**;
+  that needs a separate, approved update.
+- A failed insert is retried at most twice, after waiting for running jobs and
+  re-reading what is stored. A failed read stops the run.
+- `ingested_at` differs between upload times and is not compared.
+
+`available_at` is always flagged as an estimate: ERA5 hour + 6 days, CAMS hour
++ 24 hours. Neither was observed, and the CAMS publication time is unverified.
+
+The 11 isolated CAMS zeros (CO 1, NO2 1, O3 9) are stored unchanged. Recent
+months of both datasets may later be revised by the provider.
