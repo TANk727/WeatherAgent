@@ -48,6 +48,10 @@ Group `live_modelled_conditions`, key (city, provider, event_time):
 - **AQICN:** only a status is logged. Its readings are not stored until the
   provider's permission is confirmed.
 
+A run first checks which providers are already stored for the current UTC hour
+and reads only the others; see `docs/CRON_JOB_SETUP.md`, which also covers the
+optional external trigger.
+
 ## Daily history
 
 Downloads from 7 days before the latest stored hour. New hours are appended.

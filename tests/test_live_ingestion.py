@@ -117,12 +117,21 @@ class Records:
         return [dict(r) for r in self.rows]
 
 
+class FakeFeature:
+    def __init__(self, name):
+        self.name = name
+
+    def __ge__(self, value):
+        return self.name, value
+
+
 class FakeGroup:
     def __init__(self, spec, rows=()):
         self.spec, self.name, self.version = spec, spec.name, 1
         self.online_enabled, self.primary_key = False, list(spec.primary_key)
         self.features = [SimpleNamespace(name=n, type=t) for n, t in spec.schema.items()]
         self.table, self.jobs, self.batches = {}, [], []
+        self.full_reads, self.filters = 0, []
         self.materialization_job = SimpleNamespace(get_executions=lambda: self.jobs)
         if rows:
             self._store(rows)
@@ -139,7 +148,17 @@ class FakeGroup:
         self._store(rows)
 
     def read(self):
+        self.full_reads += 1
         return Records(self.table.values())
+
+    def get_feature(self, name):
+        return FakeFeature(name)
+
+    def filter(self, condition):
+        name, since = condition
+        self.filters.append(condition)
+        return SimpleNamespace(
+            read=lambda: Records([r for r in self.table.values() if r[name] >= since]))
 
 
 def store_for(group):
@@ -241,13 +260,14 @@ class ScriptTests(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("HOPSWORKS_API_KEY", output)
 
-    def test_all_providers_down_exits_1_without_connecting(self):
+    def test_all_providers_down_exits_1_without_writing(self):
         readings = [live.Reading("openweather_current", "unavailable", "timeout")]
-        connect = mock.Mock()
-        with mock.patch.object(ingest_live.Collector, "collect", return_value=readings):
+        connect = mock.Mock(side_effect=RuntimeError("down"))
+        with mock.patch.object(ingest_live.Collector, "collect", return_value=readings), \
+             mock.patch.object(ingest_live.live_store, "write") as write:
             code, _ = self.run_main(ingest_live, SETTINGS, [], connect=connect)
         self.assertEqual(code, 1)
-        connect.assert_not_called()
+        write.assert_not_called()
 
     def test_hopsworks_failure_exits_1_without_leaking(self):
         readings = [live.Reading("p", "ok", "read", {"provider": "p"})]

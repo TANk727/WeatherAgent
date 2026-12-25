@@ -155,14 +155,19 @@ def wait_for_jobs(group, sleep: Callable, polls: int = 60) -> None:
     raise IngestionError("a materialization job is still running; run again later")
 
 
-def read_remote(group, existed: bool, sleep: Callable) -> list[dict]:
-    """Stored rows. A read error is raised, never treated as an empty group."""
+def read_remote(group, existed: bool, sleep: Callable,
+                since: datetime | None = None) -> list[dict]:
+    """Stored rows, optionally only from `since` (event_time) onwards.
+
+    A read error is raised, never treated as an empty group.
+    """
     if not existed:
         return []
     wait_for_jobs(group, sleep)
     if not any(e.final_status == "SUCCEEDED" for e in executions(group)):
         return []  # nothing has ever been written offline
-    return group.read().to_dict("records")
+    query = group if since is None else group.filter(group.get_feature("event_time") >= since)
+    return query.read().to_dict("records")
 
 
 def insert(group, dataset: Dataset, rows: list[dict]) -> None:
