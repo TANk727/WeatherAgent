@@ -5,3 +5,31 @@ __pycache__/
 *.pyc
 models/*.pkl
 .DS_Store
+
+# Environment files (keep the template)
+.env.*
+!.env.example
+
+# Downloaded data (keep folder placeholders)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Model artifacts and tool caches
+models/*
+!models/.gitkeep
+*.pkl
+*.joblib
+*.onnx
+*.h5
+*.keras
+*.pt
+.pytest_cache/
+*.log
+*.tmp
+
+# Hopsworks SDK key cache and certificates
+.hw_api_key
+*.pem
+*.jks

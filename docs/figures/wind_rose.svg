@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1152" height="370" viewBox="0 0 1152 370" font-family="Segoe UI, system-ui, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="16.0" y="24.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Where the wind comes from</text>
+<text x="16.0" y="42.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">ERA5, 2024-2025, hours with wind of at least 1.5 m/s.</text>
+<text x="156.0" y="68.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">winter (Dec-Feb)</text>
+<circle cx="156.0" cy="205" r="36.7" fill="none" stroke="#e7e7e7"/>
+<circle cx="156.0" cy="205" r="73.3" fill="none" stroke="#e7e7e7"/>
+<circle cx="156.0" cy="205" r="110.0" fill="none" stroke="#e7e7e7"/>
+<path d="M156.0,205 L154.8,198.4 A6.8,6.8 0 0 1 157.2,198.4 Z" fill="#257de0"/>
+<path d="M156.0,205 L158.7,192.7 A12.6,12.6 0 0 1 162.8,194.4 Z" fill="#257de0"/>
+<path d="M156.0,205 L183.8,165.0 A48.7,48.7 0 0 1 196.0,177.2 Z" fill="#257de0"/>
+<path d="M156.0,205 L186.8,185.2 A36.6,36.6 0 0 1 191.8,197.2 Z" fill="#257de0"/>
+<path d="M156.0,205 L163.5,203.6 A7.6,7.6 0 0 1 163.5,206.4 Z" fill="#257de0"/>
+<path d="M156.0,205 L157.2,205.3 A1.2,1.2 0 0 1 157.0,205.7 Z" fill="#257de0"/>
+<path d="M156.0,205 L156.4,205.3 A0.5,0.5 0 0 1 156.3,205.4 Z" fill="#257de0"/>
+<path d="M156.0,205 L156.2,205.4 A0.4,0.4 0 0 1 156.1,205.4 Z" fill="#257de0"/>
+<path d="M156.0,205 L156.1,205.6 A0.6,0.6 0 0 1 155.9,205.6 Z" fill="#257de0"/>
+<path d="M156.0,205 L155.7,206.5 A1.6,1.6 0 0 1 155.1,206.3 Z" fill="#257de0"/>
+<path d="M156.0,205 L153.7,208.4 A4.1,4.1 0 0 1 152.6,207.3 Z" fill="#257de0"/>
+<path d="M156.0,205 L141.1,214.6 A17.7,17.7 0 0 1 138.7,208.8 Z" fill="#257de0"/>
+<path d="M156.0,205 L134.2,208.9 A22.1,22.1 0 0 1 134.2,201.1 Z" fill="#257de0"/>
+<path d="M156.0,205 L144.0,202.4 A12.3,12.3 0 0 1 145.7,198.4 Z" fill="#257de0"/>
+<path d="M156.0,205 L151.1,201.6 A5.9,5.9 0 0 1 152.6,200.1 Z" fill="#257de0"/>
+<path d="M156.0,205 L153.5,201.2 A4.6,4.6 0 0 1 155.0,200.5 Z" fill="#257de0"/>
+<text x="156.0" y="87.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">N</text>
+<text x="278.0" y="209.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">E</text>
+<text x="156.0" y="331.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">S</text>
+<text x="34.0" y="209.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">W</text>
+<text x="156.0" y="355.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">outer ring 60% of hours</text>
+<text x="436.0" y="68.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">pre-monsoon (Mar-May)</text>
+<circle cx="436.0" cy="205" r="36.7" fill="none" stroke="#e7e7e7"/>
+<circle cx="436.0" cy="205" r="73.3" fill="none" stroke="#e7e7e7"/>
+<circle cx="436.0" cy="205" r="110.0" fill="none" stroke="#e7e7e7"/>
+<path d="M436.0,205 L435.4,201.9 A3.2,3.2 0 0 1 436.6,201.9 Z" fill="#257de0"/>
+<path d="M436.0,205 L436.6,202.5 A2.6,2.6 0 0 1 437.4,202.8 Z" fill="#257de0"/>
+<path d="M436.0,205 L437.7,202.6 A2.9,2.9 0 0 1 438.4,203.3 Z" fill="#257de0"/>
+<path d="M436.0,205 L437.7,203.9 A2.1,2.1 0 0 1 438.0,204.6 Z" fill="#257de0"/>
+<path d="M436.0,205 L436.9,204.8 A0.9,0.9 0 0 1 436.9,205.2 Z" fill="#257de0"/>
+<path d="M436.0,205 L436.5,205.1 A0.5,0.5 0 0 1 436.4,205.3 Z" fill="#257de0"/>
+<path d="M436.0,205 L436.2,205.1 A0.2,0.2 0 0 1 436.1,205.2 Z" fill="#257de0"/>
+<path d="M436.0,205 L436.1,205.1 A0.2,0.2 0 0 1 436.0,205.2 Z" fill="#257de0"/>
+<path d="M436.0,205 L436.2,206.1 A1.1,1.1 0 0 1 435.8,206.1 Z" fill="#257de0"/>
+<path d="M436.0,205 L435.1,209.2 A4.3,4.3 0 0 1 433.7,208.6 Z" fill="#257de0"/>
+<path d="M436.0,205 L429.4,214.6 A11.7,11.7 0 0 1 426.4,211.6 Z" fill="#257de0"/>
+<path d="M436.0,205 L390.3,234.4 A54.4,54.4 0 0 1 382.9,216.5 Z" fill="#257de0"/>
+<path d="M436.0,205 L369.6,217.0 A67.4,67.4 0 0 1 369.6,193.0 Z" fill="#257de0"/>
+<path d="M436.0,205 L416.8,200.8 A19.7,19.7 0 0 1 419.5,194.4 Z" fill="#257de0"/>
+<path d="M436.0,205 L429.5,200.5 A7.9,7.9 0 0 1 431.5,198.5 Z" fill="#257de0"/>
+<path d="M436.0,205 L433.6,201.2 A4.5,4.5 0 0 1 435.0,200.6 Z" fill="#257de0"/>
+<text x="436.0" y="87.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">N</text>
+<text x="558.0" y="209.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">E</text>
+<text x="436.0" y="331.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">S</text>
+<text x="314.0" y="209.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">W</text>
+<text x="436.0" y="355.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">outer ring 60% of hours</text>
+<text x="716.0" y="68.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">monsoon (Jun-Sep)</text>
+<circle cx="716.0" cy="205" r="36.7" fill="none" stroke="#e7e7e7"/>
+<circle cx="716.0" cy="205" r="73.3" fill="none" stroke="#e7e7e7"/>
+<circle cx="716.0" cy="205" r="110.0" fill="none" stroke="#e7e7e7"/>
+<path d="M716.0,205 L715.9,204.4 A0.6,0.6 0 0 1 716.1,204.4 Z" fill="#257de0"/>
+<path d="M716.0,205 L716.1,204.7 A0.3,0.3 0 0 1 716.2,204.8 Z" fill="#257de0"/>
+<path d="M716.0,205 L716.4,204.5 A0.6,0.6 0 0 1 716.5,204.6 Z" fill="#257de0"/>
+<path d="M716.0,205 L716.8,204.5 A1.0,1.0 0 0 1 717.0,204.8 Z" fill="#257de0"/>
+<path d="M716.0,205 L717.3,204.8 A1.3,1.3 0 0 1 717.3,205.2 Z" fill="#257de0"/>
+<path d="M716.0,205 L716.7,205.2 A0.8,0.8 0 0 1 716.6,205.4 Z" fill="#257de0"/>
+<path d="M716.0,205 L716.6,205.4 A0.7,0.7 0 0 1 716.4,205.6 Z" fill="#257de0"/>
+<path d="M716.0,205 L716.8,206.3 A1.5,1.5 0 0 1 716.3,206.5 Z" fill="#257de0"/>
+<path d="M716.0,205 L716.7,208.7 A3.8,3.8 0 0 1 715.3,208.7 Z" fill="#257de0"/>
+<path d="M716.0,205 L714.4,212.2 A7.4,7.4 0 0 1 712.0,211.2 Z" fill="#257de0"/>
+<path d="M716.0,205 L699.7,228.5 A28.6,28.6 0 0 1 692.5,221.3 Z" fill="#257de0"/>
+<path d="M716.0,205 L653.7,245.1 A74.1,74.1 0 0 1 643.6,220.7 Z" fill="#257de0"/>
+<path d="M716.0,205 L666.9,213.9 A49.9,49.9 0 0 1 666.9,196.1 Z" fill="#257de0"/>
+<path d="M716.0,205 L706.6,203.0 A9.6,9.6 0 0 1 707.9,199.8 Z" fill="#257de0"/>
+<path d="M716.0,205 L714.3,203.8 A2.1,2.1 0 0 1 714.8,203.3 Z" fill="#257de0"/>
+<path d="M716.0,205 L715.4,204.1 A1.1,1.1 0 0 1 715.8,203.9 Z" fill="#257de0"/>
+<text x="716.0" y="87.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">N</text>
+<text x="838.0" y="209.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">E</text>
+<text x="716.0" y="331.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">S</text>
+<text x="594.0" y="209.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">W</text>
+<text x="716.0" y="355.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">outer ring 60% of hours</text>
+<text x="996.0" y="68.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">post-monsoon (Oct-Nov)</text>
+<circle cx="996.0" cy="205" r="36.7" fill="none" stroke="#e7e7e7"/>
+<circle cx="996.0" cy="205" r="73.3" fill="none" stroke="#e7e7e7"/>
+<circle cx="996.0" cy="205" r="110.0" fill="none" stroke="#e7e7e7"/>
+<path d="M996.0,205 L994.4,196.3 A8.8,8.8 0 0 1 997.6,196.3 Z" fill="#257de0"/>
+<path d="M996.0,205 L998.7,192.6 A12.7,12.7 0 0 1 1002.9,194.3 Z" fill="#257de0"/>
+<path d="M996.0,205 L1008.5,187.0 A22.0,22.0 0 0 1 1014.0,192.5 Z" fill="#257de0"/>
+<path d="M996.0,205 L1003.2,200.3 A8.6,8.6 0 0 1 1004.4,203.2 Z" fill="#257de0"/>
+<path d="M996.0,205 L1000.4,204.2 A4.5,4.5 0 0 1 1000.4,205.8 Z" fill="#257de0"/>
+<path d="M996.0,205 L997.5,205.3 A1.5,1.5 0 0 1 997.3,205.8 Z" fill="#257de0"/>
+<path d="M996.0,205 L996.3,205.2 A0.3,0.3 0 0 1 996.2,205.3 Z" fill="#257de0"/>
+<path d="M996.0,205 L996.3,205.4 A0.5,0.5 0 0 1 996.1,205.5 Z" fill="#257de0"/>
+<path d="M996.0,205 L996.1,205.3 A0.3,0.3 0 0 1 995.9,205.3 Z" fill="#257de0"/>
+<path d="M996.0,205 L995.8,206.0 A1.0,1.0 0 0 1 995.4,205.9 Z" fill="#257de0"/>
+<path d="M996.0,205 L989.7,214.1 A11.1,11.1 0 0 1 986.9,211.3 Z" fill="#257de0"/>
+<path d="M996.0,205 L966.9,223.7 A34.6,34.6 0 0 1 962.2,212.3 Z" fill="#257de0"/>
+<path d="M996.0,205 L961.3,211.3 A35.3,35.3 0 0 1 961.3,198.7 Z" fill="#257de0"/>
+<path d="M996.0,205 L979.8,201.5 A16.6,16.6 0 0 1 982.1,196.0 Z" fill="#257de0"/>
+<path d="M996.0,205 L985.5,197.7 A12.7,12.7 0 0 1 988.7,194.5 Z" fill="#257de0"/>
+<path d="M996.0,205 L989.2,194.4 A12.7,12.7 0 0 1 993.3,192.6 Z" fill="#257de0"/>
+<text x="996.0" y="87.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">N</text>
+<text x="1118.0" y="209.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">E</text>
+<text x="996.0" y="331.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">S</text>
+<text x="874.0" y="209.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">W</text>
+<text x="996.0" y="355.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">outer ring 60% of hours</text>
+</svg>
