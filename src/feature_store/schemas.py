@@ -66,8 +66,9 @@ GROUPS = (
     FeatureGroup(
         "live_modelled_conditions", 1, ("city", "provider", "event_time"),
         {"city": "string", "provider": "string", **WEATHER,
-         "openweather_aqi_1to5": "int", **POLLUTANTS},
-        "Live weather and air quality from model-based providers (OpenWeather)",
+         "openweather_aqi_1to5": "int", "us_aqi": "double",
+         "uv_index": "double", **POLLUTANTS},
+        "Live modelled weather and air quality (OpenWeather, Open-Meteo)",
     ),
     FeatureGroup(
         "station_measurements", 1, ("station_id", "event_time"),

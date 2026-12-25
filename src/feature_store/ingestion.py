@@ -176,11 +176,14 @@ def ingest(dataset: Dataset, store, feature_class, local: list[dict],
            log: Callable = print) -> dict:
     """Upload what is missing in one batch (one job), then verify."""
     uploaded, inserts, last_error = 0, 0, None
+    # Hours after the local file were appended by the daily refresh.
+    newest = max(row["event_time"] for row in local)
     for attempt in range(1, attempts + 1):
         group, existed = wr.get_or_create_group(
             store, feature_class, dataset.spec, dataset.description, dataset.descriptions
         )
-        remote = read_remote(group, existed, sleep)
+        remote = [r for r in read_remote(group, existed, sleep)
+                  if wr._utc(r["event_time"]) <= newest]
         missing = plan(dataset, local, remote)
         if not missing:
             return {"group": group, "remote": remote, "uploaded": uploaded,

@@ -1,0 +1,44 @@
+"""Structure of the GitHub Actions workflows. Skipped without PyYAML."""
+
+import importlib.util
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+HAS_YAML = importlib.util.find_spec("yaml") is not None
+EXPECTED = {
+    "live-ingestion.yml": ("17 * * * *", "scripts/ingest_live.py",
+                           {"OPENWEATHER_API_KEY", "AQICN_TOKEN",
+                            "HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT"}),
+    "daily-history.yml": ("43 3 * * *", "scripts/refresh_history.py",
+                          {"HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT"}),
+}
+
+
+@unittest.skipUnless(HAS_YAML, "PyYAML not installed")
+class WorkflowTests(unittest.TestCase):
+    def test_workflows(self):
+        import yaml
+
+        for name, (cron, script, secrets) in EXPECTED.items():
+            with self.subTest(name):
+                text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+                data = yaml.safe_load(text)
+                triggers = data[True]  # YAML 1.1 reads the key "on" as true
+                self.assertEqual(triggers["schedule"], [{"cron": cron}])
+                self.assertIn("workflow_dispatch", triggers)
+                self.assertEqual(data["permissions"], {"contents": "read"})
+                self.assertIn("group", data["concurrency"])
+                (job,) = data["jobs"].values()
+                self.assertEqual(job["runs-on"], "ubuntu-24.04")
+                self.assertLessEqual(job["timeout-minutes"], 30)
+                run = job["steps"][-1]
+                self.assertEqual(run["run"], f"python {script}")
+                self.assertEqual(run["env"], {k: "${{ secrets.%s }}" % k for k in secrets})
+                self.assertTrue((ROOT / script).is_file())
+                for local_only in (".env", "CA_BUNDLE_FILE", "data/", "C:\\"):
+                    self.assertNotIn(local_only, text)
+
+
+if __name__ == "__main__":
+    unittest.main()

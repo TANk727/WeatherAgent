@@ -1,8 +1,8 @@
 # AgentWeather
 
 Automated weather and air-quality forecasting for Karachi, Pakistan.
-Submission deadline: 5 January 2027. Current phase: 3C done (history is in two reference
-feature groups; see `docs/PROJECT_STATUS.md`). No other feature groups, feature
+Submission deadline: 5 January 2027. Current phase: 3D (scheduled ingestion, see
+`docs/AUTOMATION_SETUP.md` and `docs/PROJECT_STATUS.md`). No other feature groups, feature
 engineering, model training, agents or dashboard without approval.
 
 ## Commands (PowerShell, from the repository root)
@@ -13,6 +13,8 @@ engineering, model training, agents or dashboard without approval.
     python scripts/backfill_history.py            # history, resumable
     python scripts/measure_forecast_gap.py        # ERA5 vs archived forecasts
     python scripts/run_eda.py                     # offline validation and EDA
+    python scripts/ingest_live.py --dry-run       # current readings, no storage
+    python scripts/refresh_history.py --dry-run   # compare recent ERA5 and CAMS
     $env:RUN_LIVE_TESTS = "1"; python -m unittest tests.test_live_data_sources
 
 Python 3.13, standard library only so far. On this Windows machine, HTTPS to

@@ -128,7 +128,9 @@ class SchemaTests(unittest.TestCase):
         station = schemas.BY_NAME["station_measurements"].schema
         modelled = schemas.BY_NAME["live_modelled_conditions"].schema
         self.assertNotIn("openweather_aqi_1to5", station)
-        self.assertNotIn("us_aqi", modelled)
+        # Both AQI scales may be present, but only as separate columns.
+        self.assertEqual(modelled["us_aqi"], "double")
+        self.assertEqual(modelled["openweather_aqi_1to5"], "int")
 
     def test_deduplicate_keeps_latest_and_rejects_null_keys(self):
         group = schemas.BY_NAME["weather_reference_hourly"]
