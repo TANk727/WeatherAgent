@@ -1,6 +1,6 @@
 # Project status
 
-Updated 25 December 2026. Submission deadline: 5 January 2027.
+Updated 26 December 2026. Submission deadline: 5 January 2027.
 
 | Phase | State |
 |---|---|
@@ -10,8 +10,9 @@ Updated 25 December 2026. Submission deadline: 5 January 2027.
 | 3A. Hopsworks connection and schemas | Done |
 | 3B. Hopsworks write verification | Done |
 | 3C. Full historical ingestion | Done |
-| 3D. Automated ingestion | Built and run locally; **not yet running on GitHub** |
-| Feature engineering, model training, agents, dashboard | Not started |
+| 3D. Automated ingestion | Running on GitHub, with an hourly guard; scheduled runs are often late or skipped |
+| 4A. Feature engineering | Built locally (`FEATURE_ENGINEERING.md`); not committed or uploaded |
+| Model training, agents, dashboard | Not started |
 
 ## Remote resources
 
@@ -24,12 +25,13 @@ materialization job. Reference groups:
 | `air_quality_reference_hourly` (CAMS) | 26,112 | 2024-01-01 00:00 to 2026-12-23 23:00 | 1.3 MB |
 
 `live_modelled_conditions` holds current modelled readings (9 test rows from
-local runs on 25 December 2026). Nothing else was created by this project.
+local runs and workflow runs; 29 rows on 26 December 2026). Nothing else was created by this project.
 
 ## Open items
 
-- Workflows need the branch merged into `main` and four repository secrets
-  (see `AUTOMATION_SETUP.md`). The daily append has only been run read-only.
+- External hourly trigger (`CRON_JOB_SETUP.md`) is not configured.
+- Retrying only missing providers has been tested offline only.
+- Features use forecasts and delayed CAMS; no observed weather history.
 - CAMS `available_at` is an estimate (hour + 24 h); publication is unverified.
 - The other six proposed feature groups are not created.
 - AQICN data must not be uploaded without the provider's permission.
