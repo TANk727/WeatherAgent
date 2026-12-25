@@ -2,9 +2,13 @@
 
     python scripts/ingest_live.py --dry-run   # providers only, nothing stored
     python scripts/ingest_live.py             # store new readings and verify
+    python scripts/ingest_live.py --force     # ignore what this hour already has
 
-Exit codes: 0 stored (some providers may have warnings), 1 nothing usable or
-Hopsworks failed, 2 a credential is missing.
+Before calling providers it asks Hopsworks which of them are already stored for
+the current UTC hour, and reads only the others.
+
+Exit codes: 0 stored or already stored (some providers may have warnings),
+1 nothing usable or Hopsworks failed, 2 a credential is missing.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from src.feature_store import connection, live_store  # noqa: E402
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     try:
         settings = load_settings()
@@ -37,19 +42,36 @@ def main(argv: list[str] | None = None) -> int:
         prefix = "::warning::" if warning and os.environ.get("GITHUB_ACTIONS") else ""
         print(prefix + redact(str(text), settings.secrets()), flush=True)
 
-    readings = Collector(settings).collect()
+    collector = Collector(settings)
+    project, done = None, set()
+    if not (args.dry_run or args.force):
+        try:
+            project = connection.connect(settings)
+            done = live_store.completed(project.get_feature_store(), collector.now)
+        except Exception as exc:  # SDK raises many types
+            say(f"hourly check failed, reading all providers: "
+                f"{type(exc).__name__}: {str(exc)[:300]}", True)
+    hour = f"{live_store.slot_start(collector.now):%Y-%m-%d %H}:00 UTC"
+    if done >= live_store.REQUIRED:
+        say(f"slot {hour} already ingested: no provider requests, no insert")
+        return 0
+    if done:
+        say(f"slot {hour}: already stored: {', '.join(sorted(done))}")
+    readings = collector.collect(skip=done)
     for reading in readings:
         say(f"{reading.status:15} {reading.provider}: {reading.detail}", reading.status != "ok")
     rows = [r.row for r in readings if r.row]
     unconfigured = any(r.status == "not_configured" for r in readings)
     if not rows:
-        say("no usable readings")
-        return 2 if unconfigured else 1
+        say("no usable readings", bool(done))
+        if unconfigured:
+            return 2
+        return 0 if done else 1  # a failed retry keeps the hour's earlier rows
     if args.dry_run:
         say(f"dry run: {len(rows)} rows ready, nothing stored")
         return 2 if unconfigured else 0
     try:
-        project = connection.connect(settings)
+        project = project or connection.connect(settings)
         from hsfs.feature import Feature
 
         result = live_store.write(project.get_feature_store(), Feature, rows)
@@ -57,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         say(f"FAIL: {type(exc).__name__}: {str(exc)[:300]}")
         return 1
     say(f"inserted={result['inserted']} already_stored={result['already_stored']} "
-        f"total_rows={result['total_rows']} differences={len(result['problems'])}")
+        f"rows_in_window={result['rows_in_window']} differences={len(result['problems'])}")
     for problem in result["problems"][:10]:
         say(problem, warning=True)
     if result["problems"]:

@@ -222,17 +222,26 @@ class Collector:
         except Exception as exc:  # a malformed payload must not stop the others
             return Reading(provider, "invalid", f"unexpected response ({type(exc).__name__})")
 
-    def collect(self) -> list[Reading]:
+    def collect(self, skip: frozenset[str] | set[str] = frozenset()) -> list[Reading]:
+        """Read every provider not in `skip` (already stored for this hour).
+
+        AQICN stores nothing, so it is checked only when `skip` is empty.
+        """
         readings = []
         for provider, call in (("openweather_current", self.openweather_weather),
                                ("openweather_air_pollution", self.openweather_pollution)):
+            if provider in skip:
+                continue
             if self.settings.openweather_api_key:
                 readings.append(self._guard(provider, call))
             else:
                 readings.append(Reading(provider, "not_configured", "OPENWEATHER_API_KEY is not set"))
         for model in FORECAST_MODELS:
-            readings.append(self._guard(
-                f"openmeteo_{model}", lambda p, m=model: self.openmeteo_weather(p, m)))
-        readings.append(self._guard("openmeteo_cams_global", self.openmeteo_air))
-        readings.append(self.aqicn_status())
+            if f"openmeteo_{model}" not in skip:
+                readings.append(self._guard(
+                    f"openmeteo_{model}", lambda p, m=model: self.openmeteo_weather(p, m)))
+        if "openmeteo_cams_global" not in skip:
+            readings.append(self._guard("openmeteo_cams_global", self.openmeteo_air))
+        if not skip:
+            readings.append(self.aqicn_status())
         return readings

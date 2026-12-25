@@ -2,18 +2,30 @@
 
 A (city, provider, event_time) already stored is skipped, so `available_at`
 keeps the first time the value was seen.
+
+The hourly slot is the UTC clock hour of `available_at` (when this pipeline
+fetched the value), not of `event_time` (the provider's own timestamp), so a
+delayed observation still counts for the hour in which it was stored.
 """
 
 from __future__ import annotations
 
 import math
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from src.feature_store import ingestion as ing
 from src.feature_store import weather_reference as wr
 from src.feature_store.schemas import deduplicate
-from src.data.live import GROUP
+from src.data.live import CITY, GROUP, MAX_AGE
+from src.data.openmeteo import FORECAST_MODELS
+
+# Providers that must be stored for an hour to be complete. Not AQICN.
+REQUIRED = frozenset({
+    "openweather_current", "openweather_air_pollution", "openmeteo_cams_global",
+    *(f"openmeteo_{model}" for model in FORECAST_MODELS),
+})
 
 DESCRIPTION = (
     "Current modelled weather and air quality for Karachi from OpenWeather and "
@@ -82,17 +94,39 @@ def differences(sent: list[dict], stored: list[dict]) -> list[str]:
     return problems
 
 
+def slot_start(moment: datetime) -> datetime:
+    return moment.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+
+
+def completed(store, now: datetime, sleep: Callable = time.sleep) -> set[str]:
+    """Providers already stored in the UTC hour of `now`. Creates nothing."""
+    if not any(e.name == GROUP.name and e.version == GROUP.version
+               for e in store.get_feature_groups() or []):
+        return set()
+    group = store.get_feature_group(GROUP.name, version=GROUP.version)
+    start = slot_start(now)
+    # A reading older than MAX_AGE is never stored, which bounds the query.
+    stored = ing.read_remote(group, True, sleep, since=start - MAX_AGE)
+    return {
+        row["provider"] for row in stored
+        if row["city"] == CITY and row["provider"] in REQUIRED
+        and start <= wr._utc(row["available_at"]) < start + timedelta(hours=1)
+    }
+
+
 def write(store, feature_class, rows: list[dict], sleep: Callable = time.sleep) -> dict:
     group, existed = wr.get_or_create_group(store, feature_class, GROUP, DESCRIPTION, DESCRIPTIONS)
-    stored = ing.read_remote(group, existed, sleep)
+    # Only rows as old as the oldest one being written can share a key with it.
+    since = min(row["event_time"] for row in rows)
+    stored = ing.read_remote(group, existed, sleep, since=since)
     known = {key(row) for row in stored}
     new = [row for row in deduplicate(rows, GROUP) if key(row) not in known]
     result = {"already_stored": len(rows) - len(new), "inserted": len(new),
-              "total_rows": len(stored), "problems": []}
+              "rows_in_window": len(stored), "problems": []}
     if not new:
         return result
     options = {k: dict(v) for k, v in wr.WRITE_OPTIONS.items()}
     group.insert(to_frame(new), operation="upsert", wait=True, write_options=options)
-    after = ing.read_remote(group, True, sleep)
-    result.update(total_rows=len(after), problems=differences(new, after))
+    after = ing.read_remote(group, True, sleep, since=since)
+    result.update(rows_in_window=len(after), problems=differences(new, after))
     return result
