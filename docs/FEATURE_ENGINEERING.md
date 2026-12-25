@@ -162,3 +162,45 @@ from these and the small size; the account has no payment method.
 - One `live_modelled_conditions` materialization job failed inside Hudi's
   metadata table (`ArrayIndexOutOfBoundsException`). One rerun of the job stored
   the queued rows. The cause is unknown and it may recur.
+
+## Storage growth (read-only investigation, 26 December 2026)
+
+Both engineered tables are Hudi copy-on-write. Each commit rewrites the data file
+it touches and keeps the earlier version:
+
+| Table | Data files | Rewritten per hourly insert |
+|---|---|---|
+| issue | 5 Parquet, 58.6 MB (one file id, three ~19 MB versions) | about 19 MB |
+| horizon | 10 Parquet, 34.5 MB | about 4.8 MB |
+
+Timeline and metadata files are under 1 MB per table. Old versions should be
+removed by Hudi's cleaner; its retention here was **not** read (the properties
+file could not be downloaded), so the steady size is unknown. Without cleaning,
+hourly inserts would add about 575 MB a day.
+
+**Recommendation (not implemented), before the hourly step is pushed:**
+
+1. Keep building features every hour for inference, in memory.
+2. Upload them in one batch a day: in `engineered.update`, write only when 24 or
+   more hours are missing. The 48 h catch-up already covers skipped runs. One
+   commit a day instead of 24, with no workflow change. Stored features then lag
+   by up to a day.
+3. If growth still matters, create version 2 groups partitioned by month, so a
+   commit rewrites one month. This needs a re-upload and approval.
+
+## Transient Hudi job failures (reviewed, not implemented)
+
+Seen once: the job failed inside Hudi's metadata table and one rerun stored the
+queued rows. Today `ingest_live.py` exits 1, and a later run would send the same
+rows again (same keys, so no duplicates, but `available_at` of live rows could be
+replaced by the later fetch time).
+
+Recommended:
+
+1. On a failed materialization job, do not insert again.
+2. Wait for running executions, then rerun that job: at most 2 retries, after 60
+   and 180 s, within a total budget below the 15 minute workflow timeout.
+3. Read back by key. Succeed only if every row is there; otherwise exit 1.
+
+A rerun resumes from the queued messages, so it is idempotent. A failure that
+repeats is not transient and needs the Hopsworks job log.
