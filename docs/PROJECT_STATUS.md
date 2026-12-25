@@ -11,12 +11,13 @@ Updated 26 December 2026. Submission deadline: 5 January 2027.
 | 3B. Hopsworks write verification | Done |
 | 3C. Full historical ingestion | Done |
 | 3D. Automated ingestion | Running on GitHub, with an hourly guard; scheduled runs are often late or skipped |
-| 4A. Feature engineering | Built locally (`FEATURE_ENGINEERING.md`); not committed or uploaded |
+| 4A. Feature engineering | Done, committed locally (`FEATURE_ENGINEERING.md`) |
+| 4B. Engineered features in Hopsworks | History uploaded and verified; hourly step built, not yet pushed |
 | Model training, agents, dashboard | Not started |
 
 ## Remote resources
 
-Three offline Hudi feature groups, version 1, each with an SDK-created
+Five offline Hudi feature groups, version 1, each with an SDK-created
 materialization job. Reference groups:
 
 | Group | Rows | UTC range | Table size |
@@ -29,11 +30,14 @@ local runs and workflow runs; 29 rows on 26 December 2026). Nothing else was cre
 
 ## Open items
 
+- Phase 4B is uncommitted, so GitHub does not yet generate features.
+- A Hudi job failure on `live_modelled_conditions` (26 December) succeeded on
+  rerun; watch for it.
 - External hourly trigger (`CRON_JOB_SETUP.md`) is not configured.
 - Retrying only missing providers has been tested offline only.
 - Features use forecasts and delayed CAMS; no observed weather history.
 - CAMS `available_at` is an estimate (hour + 24 h); publication is unverified.
-- The other six proposed feature groups are not created.
+- Station, forecast input, ledger, agent and drift groups are not created.
 - AQICN data must not be uploaded without the provider's permission.
 - Compute use is not observable: the used-quota counter still reads 0.
 - Delays for `best_match` and `ecmwf_ifs025` forecasts are unmeasured.

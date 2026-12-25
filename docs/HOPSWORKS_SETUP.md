@@ -112,8 +112,8 @@ or inactivity limits; third-party figures conflict. Check the web UI.
 
 ## Feature groups
 
-Defined in `src/feature_store/schemas.py`. The two reference groups and
-`live_modelled_conditions` have been created (see `AUTOMATION_SETUP.md`). All are offline only at first.
+Defined in `src/feature_store/schemas.py`. The two reference groups,
+`live_modelled_conditions` and the two engineered groups have been created (see `AUTOMATION_SETUP.md`). All are offline only at first.
 Every group has `event_time`, `available_at`, `available_at_estimated`,
 `source`, `data_type` and `ingested_at`; units are in the column names.
 
@@ -124,7 +124,8 @@ Every group has `event_time`, `available_at`, `available_at_estimated`,
 | `live_modelled_conditions` | city, provider | provider timestamp |
 | `station_measurements` | station_id | reading time |
 | `forecast_inputs_hourly` | city, model, lead_day | valid time |
-| `engineered_features` | city, feature_set, horizon_h | issue time |
+| `engineered_issue_features` | city, feature_set | issue time |
+| `engineered_horizon_features` | city, feature_set, horizon_h | issue time |
 | `forecast_ledger` | forecast_id | issue time |
 | `agent_events` | event_id | call time |
 | `drift_metrics` | model_version, feature, metric | window end |

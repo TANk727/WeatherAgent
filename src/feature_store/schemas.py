@@ -81,13 +81,7 @@ GROUPS = (
         {"city": "string", "model": "string", "lead_day": "int", **WEATHER},
         "Archived and live forecast inputs; event_time is the valid time",
     ),
-    FeatureGroup(
-        "engineered_features", 1,
-        ("city", "feature_set", "horizon_h", "event_time"),
-        {"city": "string", "feature_set": "string", "horizon_h": "int",
-         "target_time": "timestamp", "features_json": "string"},
-        "Model inputs per issue time (event_time) and horizon 1-24",
-    ),
+    # Engineered features (two wide groups) are declared in engineered.py.
     FeatureGroup(
         "forecast_ledger", 1, ("forecast_id",),
         {"forecast_id": "string", "model_name": "string", "model_version": "int",

@@ -1,7 +1,6 @@
-# Feature engineering (Phase 4A)
+# Feature engineering (Phases 4A and 4B)
 
-Local only: nothing is uploaded and no model is trained. Built 26 December 2026
-(Karachi time). Rules come from `DATA_CONTRACT.md`.
+No model is trained. Built 26 December 2026 (Karachi time). Rules come from `DATA_CONTRACT.md`.
 
 ```powershell
 python scripts/build_features.py
@@ -111,3 +110,55 @@ those from the stored history (11,088 of 11,088 values).
 - Only `gfs_seamless` is built. `best_match` and `ecmwf_ifs025` delays are
   unmeasured; comparing them needs an approved assumption.
 - Live OpenWeather and AQICN readings have no history and are not features.
+
+## Hopsworks (Phase 4B)
+
+```powershell
+python scripts/ingest_features.py --write
+```
+
+```powershell
+python scripts/ingest_features.py --verify
+```
+
+| Group (version 1, offline, Hudi) | Primary key (plus `event_time`) | Columns | Size on 26 Dec |
+|---|---|---|---|
+| `engineered_issue_features` | city, feature_set | 454 (446 features) | 59.1 MB |
+| `engineered_horizon_features` | city, feature_set, horizon_h | 25 (16 features, `horizon_h` among them) | 34.9 MB |
+
+`event_time` is the issue time T and `available_at` equals T, always flagged as
+estimated. Join on city, feature_set and event_time. `feature_set` is
+`gfs_seamless_v1`; change it if a feature changes meaning. **Targets are not
+stored**: rebuild them with `dataset.add_targets` from the reference data. These
+two groups replace the planned single `engineered_features` JSON group.
+
+History: T from 2024-01-01 00:00 to 2026-12-17 23:00, then caught up from live
+APIs. A stored key is never rewritten, so later provider revisions are not
+applied. Catch-up rows use values as served when built (`ingested_at`).
+
+### Hourly step
+
+`scripts/ingest_live.py` calls `engineered.update` after storing live rows, and
+also when the hour is already ingested. It builds the hours missing in the last
+48, skips any whose newest inputs have not arrived, and verifies what it writes.
+A failure is a warning, never a failed run. It costs two more Open-Meteo requests
+and two more materialization jobs per new hour (about 4.5 minutes in total in one
+local run). **It takes effect on GitHub only after this change is pushed to
+`main`.** Older gaps: `ingest_features.py --update --since 2026-12-18T00`.
+
+### Quotas
+
+The issue group grew from 39.9 to 59.1 MB after one hourly row, probably because
+Hudi keeps older file versions; the long-run size has not been observed.
+
+Storage and feature store quotas read as unset (-1), compute as 60,000,000 s with
+the used counter at 0. Free-tier limits are not published, so fit is inferred
+from these and the small size; the account has no payment method.
+
+### Seen during this work
+
+- Reading all horizon rows in one query exceeded the query service deadline;
+  reads are now split into 60-day windows.
+- One `live_modelled_conditions` materialization job failed inside Hudi's
+  metadata table (`ArrayIndexOutOfBoundsException`). One rerun of the job stored
+  the queued rows. The cause is unknown and it may recur.

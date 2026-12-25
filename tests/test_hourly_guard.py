@@ -130,6 +130,24 @@ class GuardTests(unittest.TestCase):
         code, calls, _ = self.run_at(NOW, argv=["--force"])
         self.assertEqual((code, len(calls), self.group.batches), (0, 7, [6]))
 
+    def test_features_update_after_a_write_and_on_a_skipped_hour(self):
+        from src.feature_store import engineered
+
+        with mock.patch.object(engineered, "update", return_value="features ok") as update:
+            self.run_at(NOW)
+            code, calls, output = self.run_at(NOW + timedelta(minutes=30))
+        self.assertEqual((code, calls, update.call_count), (0, [], 2))
+        self.assertIn("features ok", output)
+
+    def test_feature_failure_never_fails_ingestion(self):
+        from src.feature_store import engineered
+
+        with mock.patch.object(engineered, "update", side_effect=RuntimeError("x FAKE-hw")):
+            code, _, output = self.run_at(NOW)
+        self.assertEqual((code, self.group.batches), (0, [6]))
+        self.assertIn("engineered features failed", output)
+        self.assertNotIn("FAKE-hw", output)
+
     def test_no_full_table_reads(self):
         self.run_at(NOW)
         self.run_at(NOW + timedelta(hours=1))

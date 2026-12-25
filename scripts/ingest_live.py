@@ -51,9 +51,22 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:  # SDK raises many types
             say(f"hourly check failed, reading all providers: "
                 f"{type(exc).__name__}: {str(exc)[:300]}", True)
+    def update_features() -> None:
+        """Derived from forecasts and CAMS; a failure never fails ingestion."""
+        try:
+            from hsfs.feature import Feature
+
+            from src.feature_store import engineered
+
+            say(engineered.update(project.get_feature_store(), Feature,
+                                  settings.city_lat, settings.city_lon, now=collector.now))
+        except Exception as exc:  # SDK raises many types
+            say(f"engineered features failed: {type(exc).__name__}: {str(exc)[:300]}", True)
+
     hour = f"{live_store.slot_start(collector.now):%Y-%m-%d %H}:00 UTC"
     if done >= live_store.REQUIRED:
         say(f"slot {hour} already ingested: no provider requests, no insert")
+        update_features()
         return 0
     if done:
         say(f"slot {hour}: already stored: {', '.join(sorted(done))}")
@@ -84,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
         say(problem, warning=True)
     if result["problems"]:
         return 1
+    update_features()
     return 2 if unconfigured else 0
 
 
