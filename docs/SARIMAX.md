@@ -58,7 +58,8 @@ All horizons and folds: `data/processed/sarimax/metrics.csv`.
 
 ## Reading the results
 
-- At +24 h SARIMAX does not beat seasonal naive on MAE for any metric.
+- At +24 h SARIMAX does not beat seasonal naive on MAE for any metric. Seasonal
+  naive is an offline diagnostic that cannot be run live (`BASELINES.md`).
 - It beats Random Forest on US AQI, and narrowly on UV and precipitation.
 - It is not a replacement for Random Forest on weather variables.
 
@@ -71,3 +72,17 @@ All horizons and folds: `data/processed/sarimax/metrics.csv`.
 - An hour with missing exogenous values is treated as unobserved; a target hour
   without them gets no forecast.
 - CAMS delay is an estimate.
+
+## Reloading a model
+
+A model file holds parameters, order, exogenous column names and scaling, not
+the filter state. To forecast it also needs:
+
+- the target's hourly history from 22 January 2024 to the newest published
+  value (`era5_weather_hourly.csv` or `cams_air_quality_hourly.csv`);
+- `previous_day1` GFS values for the same hours;
+- the GFS values available at the issue time for each target hour.
+
+Checked on 26 December 2026 in fresh processes: input hashes matched the model
+metadata, the stored Q4 forecasts were reproduced exactly, and the eight final
+models gave identical forecasts in two processes.

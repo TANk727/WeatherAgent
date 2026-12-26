@@ -5,8 +5,10 @@ Updated 26 December 2026, 14:25 UTC. Submission deadline: 5 January 2027.
 ## RESUME HERE
 
 **SARIMAX (Phase 5C) is trained and validated locally** (`SARIMAX.md`),
-committed locally. At +24 h it does not beat seasonal naive. No next task is
-approved.
+committed locally.
+
+**LSTM (Phase 5D)** is trained and validated locally (`LSTM.md`), not
+committed. No next task is approved.
 
 **Deployment:** `origin/main` = `f1d52fb` (26 December). Live ingestion
 succeeded on it at 14:17 UTC. Live timeout 30 minutes, daily 45.
@@ -34,6 +36,7 @@ succeeded on it at 14:17 UTC. Live timeout 30 minutes, daily 45.
 | 5A. Seasonal naive and persistence baselines | Done (`BASELINES.md`); feature subsets selected |
 | 5B. Random Forest | Trained and validated locally (`RANDOM_FOREST.md`); models not registered |
 | 5C. SARIMAX | Trained and validated locally (`SARIMAX.md`); models not registered |
+| 5D. LSTM | Trained and validated locally (`LSTM.md`); models not registered |
 | Other models, agents, dashboard | Not started |
 
 ## Remote resources

@@ -29,6 +29,7 @@ Parquet, not from Hopsworks. No inference service, agent or dashboard exists
 | `run_baselines.py` | Baselines and 40-feature subsets | manual |
 | `train_forest.py --max-samples 100000` | Random Forests (`requirements-train.txt`) | manual |
 | `train_sarimax.py` | SARIMAX, resumes from checkpoints (after `train_forest.py`) | manual |
+| `train_lstm.py --threads 4` | LSTM, skips saved fits (after the two above) | manual |
 | `run_eda.py`, `measure_forecast_gap.py` | Offline reports | manual |
 | `check_data_sources.py`, `check_hopsworks.py` | Live connectivity checks | manual |
 
@@ -39,7 +40,7 @@ Parquet, not from Hopsworks. No inference service, agent or dashboard exists
 | `src/config.py` | Settings, secret redaction |
 | `src/data/` | Providers (`live.py`, `openmeteo.py`), `validation.py`, `splits.py` (folds, test start) |
 | `src/feature_store/` | `connection.py` (TLS), `schemas.py`, `ingestion.py`, `live_store.py` (hourly guard), `engineered.py`, `refresh.py`, `jobs.py` (job retries) |
-| `src/forecasting/` | `features.py`, `dataset.py` (targets, masks), `baselines.py`, `selection.py`, `forest.py`, `sarimax.py`, `live_inputs.py` |
+| `src/forecasting/` | `features.py`, `dataset.py` (targets, masks), `baselines.py`, `selection.py`, `forest.py`, `sarimax.py`, `lstm.py`, `live_inputs.py` |
 | `tests/` | Offline; `test_live_data_sources.py` is the only live one |
 
 ## Local files (ignored by Git)
@@ -52,6 +53,7 @@ Parquet, not from Hopsworks. No inference service, agent or dashboard exists
 | `data/processed/random_forest/` | `metrics.csv` |
 | `models/random_forest/` | Nine models with JSON metadata |
 | `data/processed/sarimax/`, `models/sarimax/` | Metrics, checkpoints; eight JSON models |
+| `data/processed/lstm/`, `models/lstm/` | Metrics, fold forecasts; models with JSON scalers |
 
 ## Documents
 
@@ -60,5 +62,5 @@ Parquet, not from Hopsworks. No inference service, agent or dashboard exists
 | Sources and limits | `DATA_FEASIBILITY.md`, `DATA_CONTRACT.md` |
 | History, EDA, forecast gap | `HISTORICAL_DATA.md`, `EDA_REPORT.md`, `FORECAST_GAP.md` |
 | Features, batching, retries | `FEATURE_ENGINEERING.md` |
-| Models | `BASELINES.md`, `RANDOM_FOREST.md`, `SARIMAX.md` |
+| Models | `BASELINES.md`, `RANDOM_FOREST.md`, `SARIMAX.md`, `LSTM.md` |
 | Hopsworks, scheduling | `HOPSWORKS_SETUP.md`, `AUTOMATION_SETUP.md`, `CRON_JOB_SETUP.md` |
