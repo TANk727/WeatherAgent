@@ -200,10 +200,16 @@ re-upload and approval.
 
 Seen once: a materialization job failed inside Hudi's metadata table and one
 rerun stored the queued rows. `src/feature_store/jobs.py` now handles this for
-live and engineered writes:
+live, engineered and daily history-refresh writes:
 
 - A failed job after an insert is rerun, never re-inserted: at most 2 reruns,
-  after 60 and 180 s. The caller then reads back and compares.
+  after 60 and 180 s, only once no execution is running. No rerun if every key
+  is already stored. The caller then reads back and compares.
+- Each step is logged without SDK error text. If reruns are exhausted the run
+  fails, for feature uploads too.
+- Workflow limits are 30 minutes (live) and 45 (daily refresh). Jobs took about
+  1.5-2.5 minutes on 26 December.
+- The manual history uploads are not covered.
 - Before reading, a job left failed by an earlier run is rerun, so its queued
   rows are not sent a second time.
 - If it still fails, the write fails. For live rows that hour is not stored until

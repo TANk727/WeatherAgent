@@ -1,13 +1,22 @@
 """Offline tests for recovery from failed materialization jobs."""
 
+import importlib.util
+import io
 import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.feature_store import jobs  # noqa: E402
+from src.data import live  # noqa: E402
+from src.feature_store import ingestion as ing  # noqa: E402
+from src.feature_store import jobs, live_store  # noqa: E402
+from tests.test_live_ingestion import NOW, FakeGroup, collect, store_for  # noqa: E402
+
+HAS_PANDAS = importlib.util.find_spec("pandas") is not None
 
 
 class JobExecutionException(Exception):
@@ -71,6 +80,106 @@ class JobTests(unittest.TestCase):
         jobs.recover(broken, True, self.slept.append)
         jobs.recover(Group(), False, self.slept.append)
         self.assertEqual((healthy.reruns, broken.reruns, broken.inserts), (0, 1, 0))
+
+    def test_no_rerun_when_every_key_is_stored(self):
+        group = Group("FAILED")
+        jobs.insert(group, "rows", {}, self.slept.append, present=lambda: True)
+        self.assertEqual((group.inserts, group.reruns), (1, 0))
+
+    def test_failed_key_check_still_reruns_without_inserting(self):
+        group = Group("FAILED", "SUCCEEDED")
+
+        def broken():
+            raise TimeoutError("SECRET")
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            jobs.insert(group, "rows", {}, self.slept.append, present=broken)
+        self.assertEqual((group.inserts, group.reruns), (1, 1))
+        self.assertIn("recovered on rerun 1", out.getvalue())
+        self.assertNotIn("SECRET", out.getvalue())
+
+    def test_killed_jobs_are_recovered(self):
+        group = Group("SUCCEEDED", history=("KILLED",))
+        jobs.recover(group, True, self.slept.append)
+        self.assertEqual(group.reruns, 1)
+
+    def test_never_starts_beside_a_running_execution(self):
+        group = Group(history=("FAILED",))
+        group.runs[0].state = "RUNNING"
+        with self.assertRaises(ing.IngestionError):
+            jobs.recover(group, True, self.slept.append)
+        self.assertEqual(group.reruns, 0)
+
+
+@unittest.skipUnless(HAS_PANDAS, "pandas not installed")
+class LiveRecoveryTests(unittest.TestCase):
+    """live_modelled_conditions: rows stay queued while the job fails."""
+
+    def setUp(self):
+        group = FakeGroup(live.GROUP)
+        self.queue, self.inserts, self.fail = [], 0, 0
+
+        def materialize():
+            status = "FAILED" if self.fail else "SUCCEEDED"
+            self.fail = max(0, self.fail - 1)
+            group.jobs.append(SimpleNamespace(
+                id=len(group.jobs), state="FINISHED", final_status=status))
+            if status == "FAILED":
+                raise JobExecutionException("HoodieUpsertException")
+            for rows in self.queue:
+                for row in rows:
+                    group.table[(row["city"], row["provider"], row["event_time"])] = row
+            self.queue.clear()
+            return group.jobs[-1]
+
+        def insert(frame, operation, wait, write_options):
+            self.inserts += 1
+            self.queue.append(frame.to_dict("records"))
+            materialize()
+
+        group.insert = insert
+        group.materialization_job.run = lambda await_termination: materialize()
+        self.group = group
+        self.rows = [r.row for r in collect()[0].values() if r.row]
+
+    def write(self):
+        with redirect_stdout(io.StringIO()):
+            return live_store.write(store_for(self.group), SimpleNamespace, self.rows,
+                                    sleep=lambda _: None)
+
+    def test_one_failure_is_recovered_and_verified(self):
+        self.fail = 1
+        result = self.write()
+        self.assertEqual((self.inserts, result["inserted"], result["problems"]), (1, 6, []))
+        self.assertEqual(len(self.group.table), 6)
+
+    def test_exhausted_retries_fail_then_the_next_run_does_not_reinsert(self):
+        self.fail = 3
+        # An empty store lists no group yet, as on a first write; give it one.
+        self.group.table[("karachi", "old", NOW)] = {
+            **self.rows[0], "provider": "old", "event_time": NOW}
+        with self.assertRaises(jobs.JobFailed):
+            self.write()
+        result = self.write()
+        self.assertEqual((self.inserts, result["inserted"], result["already_stored"]), (1, 0, 6))
+
+    def test_exhausted_history_refresh_exits_with_failure(self):
+        from scripts import refresh_history
+
+        project = SimpleNamespace(get_feature_store=lambda: None)
+        hsfs = {"hsfs": SimpleNamespace(), "hsfs.feature": SimpleNamespace(Feature=None)}
+        out = io.StringIO()
+        with mock.patch.dict(sys.modules, hsfs), \
+             mock.patch.object(refresh_history, "load_settings",
+                               return_value=SimpleNamespace(secrets=lambda: [])), \
+             mock.patch.object(refresh_history.connection, "require_configuration"), \
+             mock.patch.object(refresh_history.connection, "connect", return_value=project), \
+             mock.patch.object(refresh_history.refresh, "refresh",
+                               side_effect=jobs.JobFailed("still failing")), \
+             redirect_stdout(out):
+            self.assertEqual(refresh_history.main([]), 1)
+        self.assertIn("FAIL: JobFailed", out.getvalue())
 
 
 if __name__ == "__main__":

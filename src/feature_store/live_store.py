@@ -128,7 +128,12 @@ def write(store, feature_class, rows: list[dict], sleep: Callable = time.sleep) 
     if not new:
         return result
     options = {k: dict(v) for k, v in wr.WRITE_OPTIONS.items()}
-    jobs.insert(group, to_frame(new), options, sleep)
+
+    def present() -> bool:
+        found = {key(row) for row in ing.read_remote(group, True, sleep, since=since)}
+        return all(key(row) in found for row in new)
+
+    jobs.insert(group, to_frame(new), options, sleep, present)
     after = ing.read_remote(group, True, sleep, since=since)
     result.update(rows_in_window=len(after), problems=differences(new, after))
     return result

@@ -170,10 +170,13 @@ def read_remote(group, existed: bool, sleep: Callable,
     return query.read().to_dict("records")
 
 
+def write_options() -> dict:
+    return {k: dict(v) for k, v in wr.WRITE_OPTIONS.items()}
+
+
 def insert(group, dataset: Dataset, rows: list[dict]) -> None:
-    options = {k: dict(v) for k, v in wr.WRITE_OPTIONS.items()}
     group.insert(wr.to_frame(rows, dataset.spec), operation="upsert",
-                 wait=True, write_options=options)
+                 wait=True, write_options=write_options())
 
 
 def ingest(dataset: Dataset, store, feature_class, local: list[dict],

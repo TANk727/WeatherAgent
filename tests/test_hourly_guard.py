@@ -148,6 +148,25 @@ class GuardTests(unittest.TestCase):
         self.assertIn("engineered features failed", output)
         self.assertNotIn("FAKE-hw", output)
 
+    def test_exhausted_feature_job_fails_the_run_after_raw_rows_are_stored(self):
+        from src.feature_store import engineered, jobs
+
+        failure = jobs.JobFailed("g: job still failing after 2 reruns")
+        with mock.patch.object(engineered, "update", side_effect=failure):
+            code, _, output = self.run_at(NOW)
+            again, calls, _ = self.run_at(NOW + timedelta(minutes=30))
+        self.assertEqual((code, again, calls, self.group.batches), (1, 1, [], [6]))
+        self.assertIn("still failing", output)
+
+    def test_exhausted_raw_job_fails_the_run(self):
+        from src.feature_store import jobs
+
+        failure = jobs.JobFailed("g: job still failing after 2 reruns")
+        with mock.patch.object(ingest_live.live_store, "write", side_effect=failure):
+            code, _, output = self.run_at(NOW)
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL: JobFailed", output)
+
     def test_no_full_table_reads(self):
         self.run_at(NOW)
         self.run_at(NOW + timedelta(hours=1))

@@ -9,9 +9,9 @@ HAS_YAML = importlib.util.find_spec("yaml") is not None
 EXPECTED = {
     "live-ingestion.yml": ("17 * * * *", "scripts/ingest_live.py",
                            {"OPENWEATHER_API_KEY", "AQICN_TOKEN",
-                            "HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT"}),
+                            "HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT"}, 30),
     "daily-history.yml": ("43 3 * * *", "scripts/refresh_history.py",
-                          {"HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT"}),
+                          {"HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT"}, 45),
 }
 
 
@@ -20,7 +20,7 @@ class WorkflowTests(unittest.TestCase):
     def test_workflows(self):
         import yaml
 
-        for name, (cron, script, secrets) in EXPECTED.items():
+        for name, (cron, script, secrets, minutes) in EXPECTED.items():
             with self.subTest(name):
                 text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
                 data = yaml.safe_load(text)
@@ -29,9 +29,10 @@ class WorkflowTests(unittest.TestCase):
                 self.assertIn("workflow_dispatch", triggers)
                 self.assertEqual(data["permissions"], {"contents": "read"})
                 self.assertIn("group", data["concurrency"])
+                self.assertIs(data["concurrency"]["cancel-in-progress"], False)
                 (job,) = data["jobs"].values()
                 self.assertEqual(job["runs-on"], "ubuntu-24.04")
-                self.assertLessEqual(job["timeout-minutes"], 30)
+                self.assertEqual(job["timeout-minutes"], minutes)  # covers job reruns
                 run = job["steps"][-1]
                 self.assertEqual(run["run"], f"python {script}")
                 self.assertEqual(run["env"], {k: "${{ secrets.%s }}" % k for k in secrets})

@@ -18,6 +18,7 @@ from src.config import Settings
 from src.data.backfill import SOURCES, Backfill
 from src.data.http import Transport, urllib_transport
 from src.feature_store import ingestion as ing
+from src.feature_store import jobs
 from src.feature_store import weather_reference as wr
 
 OVERLAP_DAYS = 7
@@ -68,6 +69,8 @@ def refresh(dataset: ing.Dataset, store, feature_class, settings: Settings,
     now = (now or datetime.now(timezone.utc)).replace(microsecond=0)
     group, existed = wr.get_or_create_group(
         store, feature_class, dataset.spec, dataset.description, dataset.descriptions)
+    if write:  # a dry run changes nothing, so it does not rerun jobs either
+        jobs.recover(group, existed, sleep)
     stored = {wr._utc(r["event_time"]): r for r in ing.read_remote(group, existed, sleep)}
     if not stored:
         raise ing.IngestionError("no stored history; run the full upload first")
@@ -77,7 +80,11 @@ def refresh(dataset: ing.Dataset, store, feature_class, settings: Settings,
     result = {"latest_before": latest.isoformat(), "new_rows": len(new),
               **revisions(dataset, fetched, stored), "written": False}
     if new and write:
-        ing.insert(group, dataset, new)
+        def present() -> bool:
+            found = {wr._utc(r["event_time"]) for r in ing.read_remote(group, True, sleep)}
+            return all(row["event_time"] in found for row in new)
+
+        jobs.insert(group, wr.to_frame(new, dataset.spec), ing.write_options(), sleep, present)
         after = {wr._utc(r["event_time"]): r for r in ing.read_remote(group, True, sleep)}
         problems = wr.compare(
             new, [after[r["event_time"]] for r in new if r["event_time"] in after],

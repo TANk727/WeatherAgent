@@ -149,6 +149,13 @@ class EngineeredTests(unittest.TestCase):
         self.assertEqual([(r["inserted"], r["already_stored"]) for r in second], [(0, 3), (0, 72)])
         self.assertEqual([g.batches for g in self.store.groups.values()], [[3], [72]])
 
+    def test_half_written_batch_is_completed_without_duplicates(self):
+        frames = self.frames()
+        self.put(frames[:1])  # the run died after the issue group
+        second = self.put(frames)
+        self.assertEqual([r["inserted"] for r in second], [0, 72])
+        self.assertEqual([g.batches for g in self.store.groups.values()], [[3], [72]])
+
     def test_differences_are_reported(self):
         frames = self.frames()
         self.put(frames)
@@ -179,6 +186,21 @@ class EngineeredTests(unittest.TestCase):
         self.assertTrue((stored == 24).all())
         hours = pd.DatetimeIndex(sorted(self.table(0)["event_time"]))
         self.assertTrue((hours[1:] - hours[:-1] == pd.Timedelta(hours=1)).all())
+
+    def test_hourly_runs_on_fresh_runners_lose_no_hour_or_horizon(self):
+        start = 400 - engineered.LOOKBACK_HOURS + 1
+        self.put(self.frames(start=start, hours=engineered.LOOKBACK_HOURS))
+        for hour in range(401, 450):
+            if 420 <= hour < 424:
+                continue  # skipped schedules
+            self.now = index()[hour] + pd.Timedelta(minutes=17)
+            self.update()  # each call starts from the store and the archives only
+        issue, horizon = self.table(0), self.table(1)
+        added = issue[issue["event_time"] > index()[400]]
+        self.assertEqual(list(sorted(added["event_time"])), list(index()[401:449]))
+        counts = horizon.groupby("event_time")["horizon_h"].apply(lambda h: sorted(h))
+        self.assertTrue(all(h == list(features.HORIZONS) for h in counts))
+        self.assertEqual(self.loads, 2)
 
     def test_update_equals_the_history_build(self):
         self.put(self.frames(start=460, hours=1))

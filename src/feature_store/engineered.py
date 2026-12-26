@@ -171,7 +171,13 @@ def write(store, feature_class, spec: FeatureGroup, frame: pd.DataFrame,
               "already_stored": len(frame) - len(new), "problems": []}
     if len(new):
         options = {k: dict(v) for k, v in wr.WRITE_OPTIONS.items()}
-        jobs.insert(group, new, options, sleep)
+
+        def present() -> bool:
+            found = read(group, spec, True, since, until, keys, sleep)
+            sent = pd.MultiIndex.from_frame(new[keys])
+            return bool(len(found)) and bool(sent.isin(pd.MultiIndex.from_frame(found[keys])).all())
+
+        jobs.insert(group, new, options, sleep, present)
         after = read(group, spec, True, since, until, None, sleep)
         result["problems"] = differences(new.reset_index(drop=True), after, spec)
     return result

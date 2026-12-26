@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.config import ConfigError, load_settings, redact  # noqa: E402
 from src.data.live import Collector  # noqa: E402
-from src.feature_store import connection, live_store  # noqa: E402
+from src.feature_store import connection, jobs, live_store  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -51,8 +51,11 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:  # SDK raises many types
             say(f"hourly check failed, reading all providers: "
                 f"{type(exc).__name__}: {str(exc)[:300]}", True)
-    def update_features() -> None:
-        """Derived from forecasts and CAMS; a failure never fails ingestion."""
+    def update_features() -> bool:
+        """False only if a job still fails after its reruns: the run must show it.
+
+        Other failures are warnings; raw ingestion has already succeeded.
+        """
         try:
             from hsfs.feature import Feature
 
@@ -60,14 +63,17 @@ def main(argv: list[str] | None = None) -> int:
 
             say(engineered.update(project.get_feature_store(), Feature,
                                   settings.city_lat, settings.city_lon, now=collector.now))
+        except jobs.JobFailed as exc:
+            say(f"FAIL: engineered features: {exc}", True)
+            return False
         except Exception as exc:  # SDK raises many types
             say(f"engineered features failed: {type(exc).__name__}: {str(exc)[:300]}", True)
+        return True
 
     hour = f"{live_store.slot_start(collector.now):%Y-%m-%d %H}:00 UTC"
     if done >= live_store.REQUIRED:
         say(f"slot {hour} already ingested: no provider requests, no insert")
-        update_features()
-        return 0
+        return 0 if update_features() else 1
     if done:
         say(f"slot {hour}: already stored: {', '.join(sorted(done))}")
     readings = collector.collect(skip=done)
@@ -97,7 +103,8 @@ def main(argv: list[str] | None = None) -> int:
         say(problem, warning=True)
     if result["problems"]:
         return 1
-    update_features()
+    if not update_features():
+        return 1
     return 2 if unconfigured else 0
 
 
