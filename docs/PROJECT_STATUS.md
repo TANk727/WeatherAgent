@@ -4,8 +4,9 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 ## RESUME HERE
 
-**Next:** not yet agreed (scheduled inference, monitoring, agents and dashboard
-are not started). Phase 6B needs no more work.
+**Next:** review Phase 6C, then decide on commit, push and promotion
+(`TRAINING.md`). Scheduled inference, monitoring, agents and dashboard are not
+started.
 
 **Done:** phases 1 to 6B. The champion bundle `20261226T1900Z` (no holdout
 score) and, separately, the SARIMAX challengers are version 1 in the Model
@@ -26,16 +27,20 @@ Registry (`MODEL_REGISTRY.md`).
 Do not tune on 2026 or change the frozen files. Rainfall outputs are
 experimental and unsuitable for warnings.
 
-**Deployment:** `origin/main` = `f59e358`, pushed 26 December. Workflows and
-ingestion code are unchanged since `f1d52fb`. Live timeout 30 minutes, daily 45.
+**Deployment:** `origin/main` = `f59e358`, pushed 26 December; local commits are
+ahead. Live run on `f59e358` succeeded (26 December 20:17 UTC). Last history
+refresh succeeded 26 December 10:35 UTC (ERA5 to 20 December, CAMS to 24).
 
-**Pending verification** (as of 26 December 19:58 UTC):
+**Pending verification** (as of 26 December 21:30 UTC):
 
-- A successful live run on `f59e358` (none yet; next about 20:17 UTC).
-- First daily feature upload, expected around 21:17 UTC on 26 December, once 24
-  hours are pending. If uploads stall, catch up before 1 January (7-day
-  lookback; `FEATURE_ENGINEERING.md`).
-- Daily history refresh at 03:43 UTC on 27 December.
+- **First daily feature upload half done** (21:17 UTC on 26 December): issue rows
+  are stored to 26 December 21:00, horizon rows only to 25 December 21:00. The
+  run warned "Could not read data using Hopsworks Query Service" and still
+  passed. The next hourly run should add the horizon rows; check this, and catch
+  up before 1 January if not.
+- Daily history refresh due 03:43 UTC on 27 December.
+- Daily training has never run on GitHub; Linux installation was checked from
+  package index metadata only.
 - The frozen-file check hashes exact bytes: a fresh Windows checkout would
   probably fail it through line-ending conversion. A `.gitattributes` rule for
   `scripts/evaluate_2026.py` is not yet added or tested.
@@ -61,6 +66,7 @@ ingestion code are unchanged since `f1d52fb`. Live timeout 30 minutes, daily 45.
 | 5F. 2026 retrospective evaluation | Done (`RETROSPECTIVE_EVALUATION.md`) |
 | 6A. Champion refit and local inference | Done locally (`INFERENCE.md`) |
 | 6B. Hopsworks Model Registry | Done and verified (`MODEL_REGISTRY.md`) |
+| 6C. Daily training and promotion | Built, dry run only; not pushed, promotion off (`TRAINING.md`) |
 | Scheduled inference, monitoring, agents, dashboard | Not started |
 
 ## Remote resources

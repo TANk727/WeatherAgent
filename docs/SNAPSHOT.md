@@ -34,6 +34,7 @@ scheduled inference, agent or dashboard exists (`src/agents/` is empty).
 | `evaluate_2026.py` | Frozen champions scored on 2026 (`docs/evaluation_freeze.json`) | manual |
 | `refit_champions.py` (`--fetch`) | Refit frozen champions into `models/production/` | manual |
 | `model_registry.py champions\|sarimax` (`--write`) | Register and verify in the Model Registry | manual |
+| `daily_training.py` (`--promote`) | Train, compare with champions, optionally publish | `.github/workflows/daily-training.yml`, after history refresh (not pushed) |
 | `forecast_now.py` | Forecast the current hour with that bundle | manual |
 | `run_eda.py`, `measure_forecast_gap.py` | Offline reports | manual |
 | `check_data_sources.py`, `check_hopsworks.py` | Live connectivity checks | manual |
@@ -46,6 +47,7 @@ scheduled inference, agent or dashboard exists (`src/agents/` is empty).
 | `src/data/` | Providers (`live.py`, `openmeteo.py`), `validation.py`, `splits.py` (folds, test start) |
 | `src/feature_store/` | `connection.py` (TLS), `schemas.py`, `ingestion.py`, `live_store.py` (hourly guard), `engineered.py`, `refresh.py`, `jobs.py` (job retries) |
 | `src/forecasting/` | `features.py`, `dataset.py` (targets, masks), `baselines.py`, `selection.py`, `forest.py`, `sarimax.py`, `lstm.py`, `inference.py`, `live_inputs.py`, `registry.py` |
+| `src/training/` | `data.py` (tables from Hopsworks), `candidates.py`, `promotion.py`; `config/training_config.json` |
 | `tests/` | Offline; `test_live_data_sources.py` is the only live one |
 
 ## Local files (ignored by Git)
@@ -67,5 +69,5 @@ scheduled inference, agent or dashboard exists (`src/agents/` is empty).
 | Sources and limits | `DATA_FEASIBILITY.md`, `DATA_CONTRACT.md` |
 | History, EDA, forecast gap | `HISTORICAL_DATA.md`, `EDA_REPORT.md`, `FORECAST_GAP.md` |
 | Features, batching, retries | `FEATURE_ENGINEERING.md` |
-| Models | `MODEL_REGISTRY.md`, `INFERENCE.md`, `RETROSPECTIVE_EVALUATION.md`, `MODEL_COMPARISON.md`, `BASELINES.md`, `RANDOM_FOREST.md`, `SARIMAX.md`, `LSTM.md` |
+| Models | `TRAINING.md`, `MODEL_REGISTRY.md`, `INFERENCE.md`, `RETROSPECTIVE_EVALUATION.md`, `MODEL_COMPARISON.md`, `BASELINES.md`, `RANDOM_FOREST.md`, `SARIMAX.md`, `LSTM.md` |
 | Hopsworks, scheduling | `HOPSWORKS_SETUP.md`, `AUTOMATION_SETUP.md`, `CRON_JOB_SETUP.md` |

@@ -97,8 +97,9 @@ class Bundle:
             for file, expected in checks:
                 if digest(folder / file) != expected:
                     raise ValueError(f"{file} does not match the manifest")
-            if entry["family"] != CHAMPIONS[name]:
-                raise ValueError(f"{name}: not the frozen champion family")
+            # A promoted challenger may come from the other served family.
+            if entry["family"] not in ("random_forest", "lstm"):
+                raise ValueError(f"{name}: not a family this bundle serves")
         models = {}
         for name, entry in manifest["models"].items():
             path = folder / entry["file"]
@@ -136,6 +137,8 @@ class Bundle:
             value = net(torch.from_numpy(sequence[None]), torch.from_numpy(known[None]))[0]
             if name == "precipitation_mm":
                 value = torch.nn.functional.softplus(value)
+            elif name == "rain_occurrence":
+                value = torch.sigmoid(value)
         mean, std = scaler["target"]
         return value.numpy().astype("float64") * std + mean
 

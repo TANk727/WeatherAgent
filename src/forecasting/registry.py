@@ -62,7 +62,8 @@ def _write(folder: Path, sources: list[Path], info: dict) -> dict:
     return info
 
 
-def package_champions(bundle: Path, folder: Path, code_commit: str = "unknown") -> dict:
+def package_champions(bundle: Path, folder: Path, code_commit: str = "unknown",
+                      evaluation: str | None = None) -> dict:
     """The bundle's own files, unchanged, plus a description of how to use them."""
     bundle = Path(bundle)
     inference.Bundle.load(bundle)  # every file must match the bundle manifest
@@ -89,7 +90,7 @@ def package_champions(bundle: Path, folder: Path, code_commit: str = "unknown") 
         "outputs": outputs,
         "experimental_outputs": list(inference.EXPERIMENTAL),
         "experimental_notice": "Rainfall outputs are unsuitable for warnings.",
-        "evaluation": "none: refitted on all readable history, so no holdout score",
+        "evaluation": evaluation or "none: refitted on all readable history, so no holdout score",
         "inputs": "Open-Meteo gfs_seamless previous-day runs and CAMS global",
         "code": {"module": "src/forecasting/inference.py", "commit": code_commit},
         "dependencies": _versions("numpy", "pandas", "scikit-learn", "joblib", "torch"),

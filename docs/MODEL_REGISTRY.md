@@ -52,6 +52,11 @@ version and checked every hash against the pin.
 - SARIMAX: 192 values (8 targets, 24 horizons, issue time 26 December 2025),
   identical to the local files. It reads the local history CSVs, not models.
 
+## After Phase 6C
+
+`karachi_champion_manifest`, written on the first promotion, names the current
+champion version (`TRAINING.md`).
+
 ## Storage
 
 The project's storage quota is unset (-1). Used space is not exposed, and the
