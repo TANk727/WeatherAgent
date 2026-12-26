@@ -41,27 +41,35 @@ models reproduced their predictions exactly.
 
 MAE on identical rows (8,664; 8,225 for direction).
 
-| Metric | SARIMAX | Random Forest | Seasonal naive | Persistence | GFS |
-|---|---|---|---|---|---|
-| Temperature (C) | 1.17 | 1.08 | 0.84 | 1.49 | 1.55 |
-| Humidity (%) | 9.0 | 6.7 | 7.2 | 11.5 | 14.1 |
-| Precipitation (mm) | 0.045 | 0.047 | 0.041 | 0.050 | 0.031 |
-| Wind speed (m/s) | 1.18 | 0.83 | 1.16 | 1.71 | 1.53 |
-| Wind direction (deg) | 30.6 | 18.1 | 26.0 | 43.3 | 21.3 |
-| US AQI | 13.8 | 15.2 | 11.5 | 15.9 | - |
-| UV index | 0.235 | 0.240 | 0.190 | 0.236 | - |
+| Metric | SARIMAX | Random Forest | Persistence | GFS |
+|---|---|---|---|---|
+| Temperature (C) | 1.17 | 1.08 | 1.49 | 1.55 |
+| Humidity (%) | 9.0 | 6.7 | 11.5 | 14.1 |
+| Precipitation (mm) | 0.045 | 0.047 | 0.050 | 0.031 |
+| Wind speed (m/s) | 1.18 | 0.83 | 1.71 | 1.53 |
+| Wind direction (deg) | 30.6 | 18.1 | 43.3 | 21.3 |
+| US AQI | 13.8 | 15.2 | 15.9 | - |
+| UV index | 0.235 | 0.240 | 0.236 | - |
 
-Rain at +24 h, F1: SARIMAX 0.03, Random Forest 0.19, seasonal naive 0.39,
-persistence 0.13, GFS 0.18.
+Rain at +24 h, F1: SARIMAX 0.03, Random Forest 0.19, persistence 0.13,
+GFS 0.18.
 
 All horizons and folds: `data/processed/sarimax/metrics.csv`.
 
+**Correction (27 December 2026):** this report first compared SARIMAX with
+seasonal naive. That baseline uses the value at target - 24 h, which is not
+published at the issue time, so it is an offline diagnostic and not a
+competitor. Its scores remain in `metrics.csv`.
+
 ## Reading the results
 
-- At +24 h SARIMAX does not beat seasonal naive on MAE for any metric. Seasonal
-  naive is an offline diagnostic that cannot be run live (`BASELINES.md`).
+- At +24 h SARIMAX beats persistence on every MAE above; on UV only by 0.001.
+- It beats GFS on temperature, humidity and wind speed, not on precipitation or
+  wind direction.
 - It beats Random Forest on US AQI, and narrowly on UV and precipitation.
 - It is not a replacement for Random Forest on weather variables.
+- These scores assume history up to the newest publishable hour. See
+  `MODEL_COMPARISON.md` for what a live forecast has today.
 
 ## Limitations
 

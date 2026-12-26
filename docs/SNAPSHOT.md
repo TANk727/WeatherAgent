@@ -30,6 +30,7 @@ Parquet, not from Hopsworks. No inference service, agent or dashboard exists
 | `train_forest.py --max-samples 100000` | Random Forests (`requirements-train.txt`) | manual |
 | `train_sarimax.py` | SARIMAX, resumes from checkpoints (after `train_forest.py`) | manual |
 | `train_lstm.py --threads 4` | LSTM, skips saved fits (after the two above) | manual |
+| `compare_models.py` (`--live`) | Comparison, rainfall analysis, live-input check | manual |
 | `run_eda.py`, `measure_forecast_gap.py` | Offline reports | manual |
 | `check_data_sources.py`, `check_hopsworks.py` | Live connectivity checks | manual |
 
@@ -62,5 +63,5 @@ Parquet, not from Hopsworks. No inference service, agent or dashboard exists
 | Sources and limits | `DATA_FEASIBILITY.md`, `DATA_CONTRACT.md` |
 | History, EDA, forecast gap | `HISTORICAL_DATA.md`, `EDA_REPORT.md`, `FORECAST_GAP.md` |
 | Features, batching, retries | `FEATURE_ENGINEERING.md` |
-| Models | `BASELINES.md`, `RANDOM_FOREST.md`, `SARIMAX.md`, `LSTM.md` |
+| Models | `MODEL_COMPARISON.md`, `BASELINES.md`, `RANDOM_FOREST.md`, `SARIMAX.md`, `LSTM.md` |
 | Hopsworks, scheduling | `HOPSWORKS_SETUP.md`, `AUTOMATION_SETUP.md`, `CRON_JOB_SETUP.md` |
