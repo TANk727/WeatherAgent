@@ -1,3 +1,4 @@
 # Local model training only; not installed by the workflows.
 -r requirements.txt
 scikit-learn==1.10.0
+statsmodels==0.15.0

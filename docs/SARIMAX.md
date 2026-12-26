@@ -1,0 +1,73 @@
+# SARIMAX (Phase 5C)
+
+Trained 26 December 2026 with `statsmodels` 0.15.0. Local only.
+
+    python scripts/train_sarimax.py     # resumes from checkpoints
+
+Needs the output of `build_features.py` and `train_forest.py`.
+
+## Design
+
+- One hourly series per target. Regression on the GFS forecast and calendar
+  harmonics, with seasonal ARMA errors, no differencing
+  (`src/forecasting/sarimax.py`).
+- One filter pass serves every issue time. No refitting per prediction hour.
+- The newest observation is issue time minus the label delay (ERA5 144 h,
+  CAMS 24 h), so the forecast for T+h is delay + h steps ahead.
+- History uses `previous_day1` GFS values; target hours use the run available
+  at the issue time.
+- Wind direction comes from separate u and v models.
+- Rain is yes/no from the precipitation amount (0.1 mm or more). No probability
+  is produced, so there is no Brier score.
+
+## Selection and training
+
+Candidates: (2,0,0), (2,0,1), (2,0,0)x(1,0,0,24), (1,0,1)x(1,0,1,24). The
+lowest MAE on October to December 2024 wins, per target. Then one fit per 2025
+quarter and a final fit before 2026. 2026 was not used.
+
+(1,0,1)x(1,0,1,24) was chosen for every target except precipitation, (2,0,1),
+where all four candidates were within 0.0003 mm.
+
+Every fold and final fit converged; one UV fold needed a restart. Three
+selection candidates also needed a restart. The (1,0,0) fallback was never used.
+
+The run took 99 minutes in two single-threaded processes (temperature's four
+selection fits were done earlier, about 5 minutes). Peak memory was 742 MB per
+process. Each model is 1.1 to 1.5 KB of JSON in `models/sarimax/`. Reloaded
+models reproduced their predictions exactly.
+
+## +24 h results, 2025 folds pooled
+
+MAE on identical rows (8,664; 8,225 for direction).
+
+| Metric | SARIMAX | Random Forest | Seasonal naive | Persistence | GFS |
+|---|---|---|---|---|---|
+| Temperature (C) | 1.17 | 1.08 | 0.84 | 1.49 | 1.55 |
+| Humidity (%) | 9.0 | 6.7 | 7.2 | 11.5 | 14.1 |
+| Precipitation (mm) | 0.045 | 0.047 | 0.041 | 0.050 | 0.031 |
+| Wind speed (m/s) | 1.18 | 0.83 | 1.16 | 1.71 | 1.53 |
+| Wind direction (deg) | 30.6 | 18.1 | 26.0 | 43.3 | 21.3 |
+| US AQI | 13.8 | 15.2 | 11.5 | 15.9 | - |
+| UV index | 0.235 | 0.240 | 0.190 | 0.236 | - |
+
+Rain at +24 h, F1: SARIMAX 0.03, Random Forest 0.19, seasonal naive 0.39,
+persistence 0.13, GFS 0.18.
+
+All horizons and folds: `data/processed/sarimax/metrics.csv`.
+
+## Reading the results
+
+- At +24 h SARIMAX does not beat seasonal naive on MAE for any metric.
+- It beats Random Forest on US AQI, and narrowly on UV and precipitation.
+- It is not a replacement for Random Forest on weather variables.
+
+## Limitations
+
+- Weather forecasts are at least 145 steps ahead, so they rest mainly on the
+  GFS regression; the ARMA error state has little left to add.
+- A linear model with Gaussian errors suits precipitation poorly (mostly zero,
+  occasionally large).
+- An hour with missing exogenous values is treated as unobserved; a target hour
+  without them gets no forecast.
+- CAMS delay is an estimate.
