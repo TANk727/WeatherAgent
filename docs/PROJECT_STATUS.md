@@ -10,10 +10,13 @@ committed locally.
 **LSTM (Phase 5D)** is trained and validated locally (`LSTM.md`),
 committed locally.
 
-**Model comparison (Phase 5E)** is done (`MODEL_COMPARISON.md`, not committed).
-Champions are proposed, not approved: Random Forest for temperature, rain
-probability and UV; LSTM for the rest. 2026 retrospective evaluation has not
-been run. No next task is approved.
+**Model comparison (Phase 5E)** is committed (`MODEL_COMPARISON.md`).
+
+**2026 retrospective evaluation (Phase 5F)** is done, not committed
+(`RETROSPECTIVE_EVALUATION.md`). Champions are frozen: Random Forest for
+temperature, rain probability and UV; LSTM for the rest. Rainfall amount failed
+(no better than all zeros). Do not tune on 2026. Champions are not yet refitted.
+No next task is approved.
 
 **Deployment:** `origin/main` = `f1d52fb` (26 December). Live ingestion
 succeeded on it at 14:17 UTC. Live timeout 30 minutes, daily 45.
@@ -43,6 +46,7 @@ succeeded on it at 14:17 UTC. Live timeout 30 minutes, daily 45.
 | 5C. SARIMAX | Trained and validated locally (`SARIMAX.md`); models not registered |
 | 5D. LSTM | Trained and validated locally (`LSTM.md`); models not registered |
 | 5E. Model comparison | Done on 2025 folds (`MODEL_COMPARISON.md`) |
+| 5F. 2026 retrospective evaluation | Done (`RETROSPECTIVE_EVALUATION.md`) |
 | Other models, agents, dashboard | Not started |
 
 ## Remote resources

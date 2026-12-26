@@ -132,11 +132,17 @@ def choose(tried: list[dict]) -> dict:
     return min(good, key=lambda c: c["mae"])
 
 
+def selection_mask(targets: pd.DataFrame, name: str) -> np.ndarray:
+    """Rows of the last quarter of 2024 whose label was readable at the first fold."""
+    end = pd.Timestamp(VALIDATION_FOLDS[0][1])
+    return ((targets["issue_time"] >= SELECT_START)
+            & dataset.training_mask(targets, name, end)).to_numpy()
+
+
 def search(data: Data, name: str, state: dict) -> None:
     """Score each candidate on the last quarter of 2024, fitted on what preceded it."""
     end = pd.Timestamp(VALIDATION_FOLDS[0][1])
-    issue = data.targets["issue_time"]
-    mask = ((issue >= SELECT_START) & (data.targets["target_time"] < end)).to_numpy()
+    mask = selection_mask(data.targets, name)
     actual = data.reference[name].reindex(
         pd.DatetimeIndex(data.targets.loc[mask, "target_time"])).to_numpy("float64")
     done = [(c["order"], c["seasonal_order"]) for c in state["search"]]
@@ -203,6 +209,35 @@ def run_target(name: str) -> dict:
     return state
 
 
+def reselect(name: str) -> dict:
+    """Rescore the candidates on readable labels only. No fold or final fit changes.
+
+    Stored candidate parameters are reused; a candidate saved without them is
+    fitted again, exactly as in `search`.
+    """
+    data, state = Data(), read_state(name)
+    end = pd.Timestamp(VALIDATION_FOLDS[0][1])
+    mask = selection_mask(data.targets, name)
+    actual = data.reference[name].reindex(
+        pd.DatetimeIndex(data.targets.loc[mask, "target_time"])).to_numpy("float64")
+    tried, refitted = [], 0
+    for candidate in state["search"]:
+        meta = candidate.get("meta")
+        if meta is None:
+            meta = data.fit(name, SELECT_START, candidate["order"], candidate["seasonal_order"])
+            refitted += 1
+        error = np.abs(data.predict(name, meta, mask, end) - actual)
+        tried.append({"order": candidate["order"], "seasonal_order": candidate["seasonal_order"],
+                      "mae": float(np.nanmean(error)), "leaky_mae": candidate["mae"],
+                      "status": meta["status"]})
+    best = choose(tried)
+    before = choose(state["search"])
+    return {"rows": int(mask.sum()), "refitted_candidates": refitted, "candidates": tried,
+            "order": best["order"], "seasonal_order": best["seasonal_order"],
+            "changed": (best["order"], best["seasonal_order"])
+            != (before["order"], before["seasonal_order"])}
+
+
 def score(names: list[str]) -> pd.DataFrame:
     """SARIMAX and the baselines on the forests' rows, per fold and pooled."""
     data = Data()
@@ -262,8 +297,19 @@ def with_forest(table: pd.DataFrame) -> pd.DataFrame:
 
 
 def main(argv: list[str] | None = None) -> int:
-    argparse.ArgumentParser(description=__doc__).parse_args(argv)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reselect", action="store_true",
+                        help="recheck the order choice without refitting folds")
+    args = parser.parse_args(argv)
     names = [n for n in forest.MODEL_TARGETS if n != "rain_occurrence"]
+    if args.reselect:
+        with ProcessPoolExecutor(max_workers=2) as pool:
+            found = dict(zip(names, pool.map(reselect, names)))
+        (OUT / "reselection.json").write_text(json.dumps(found, indent=2), encoding="utf-8")
+        for name, result in found.items():
+            print(f"{name}: {result['order']}x{result['seasonal_order']} "
+                  f"changed={result['changed']} refitted={result['refitted_candidates']}")
+        return 0
     started = time.perf_counter()
     states = {}
     with ProcessPoolExecutor(max_workers=2) as pool:

@@ -1,7 +1,7 @@
 # Model comparison (Phase 5E)
 
 27 December 2026. Random Forest, SARIMAX and LSTM on the 2025 quarterly folds.
-2026 was not used.
+2026 was not used here.
 
     python scripts/compare_models.py          # offline
     python scripts/compare_models.py --live   # also forecasts the current hour
@@ -20,8 +20,8 @@ Full scores by model, metric, fold and horizon are in
 - Issue features at 9 sampled
   hours do not change when later values are removed.
 - The refitted rainfall forests reproduce the stored scores.
-- One minor leak: SARIMAX orders were chosen on October to December 2024,
-  including labels not yet published at the 2025 Q1 cutoff.
+- SARIMAX orders were first chosen using some labels not yet published at the
+  2025 Q1 cutoff. Rescored without them (Phase 5F), every order is unchanged.
 
 Seasonal naive is left out of every ranking: its input is not published at the
 issue time.
@@ -37,7 +37,7 @@ issue time.
 | Wind speed | LSTM | Beats the forest in all 4 folds (all horizons) | At +24 h alone, 2 of 4 |
 | Wind direction | LSTM | Lowest at all 24 horizons | Loses Q2 to the forest |
 | US AQI | LSTM | Lowest at all 24 horizons | Overfits after 1 or 2 epochs |
-| UV index | Random Forest | Runs on live inputs | SARIMAX is 0.007 better on the folds, with fresh history |
+| UV index | Random Forest | Needs no history, far cheaper, quarters split 2 to 2 | SARIMAX is 0.007 better on the folds |
 
 These were chosen on the 2025 folds, so those figures are optimistic for the
 champions. They are not an independent evaluation.
@@ -46,29 +46,33 @@ champions. They are not an independent evaluation.
 
 MAE; Brier score for rain.
 
-| Metric | Random Forest | LSTM | SARIMAX | Persistence | GFS |
-|---|---|---|---|---|---|
-| Temperature (C) | 1.042 | 1.051 | 1.155 | 3.925 | 1.519 |
-| Humidity (%) | 6.38 | 6.13 | 8.95 | 19.64 | 14.25 |
-| Rainfall (mm) | 0.041 | 0.031 | 0.045 | 0.050 | 0.031 |
-| Rain (Brier) | 0.034 | 0.038 | - | 0.082 | 0.045 |
-| Wind speed (m/s) | 0.770 | 0.747 | 1.176 | 1.868 | 1.411 |
-| Direction (deg) | 16.9 | 16.4 | 30.6 | 50.3 | 19.7 |
-| US AQI | 14.74 | 11.79 | 12.92 | 14.76 | - |
-| UV index | 0.240 | 0.316 | 0.233 | 2.322 | - |
+| Metric | Random Forest | LSTM | SARIMAX | Persistence | GFS | Seasonal naive* |
+|---|---|---|---|---|---|---|
+| Temperature (C) | 1.042 | 1.051 | 1.155 | 3.925 | 1.519 | 0.844 |
+| Humidity (%) | 6.38 | 6.13 | 8.95 | 19.64 | 14.25 | 7.227 |
+| Rainfall (mm) | 0.041 | 0.031 | 0.045 | 0.050 | 0.031 | 0.041 |
+| Rain (Brier) | 0.034 | 0.038 | - | 0.082 | 0.045 | 0.057 |
+| Wind speed (m/s) | 0.770 | 0.747 | 1.176 | 1.868 | 1.411 | 1.155 |
+| Direction (deg) | 16.9 | 16.4 | 30.6 | 50.3 | 19.7 | 25.9 |
+| US AQI | 14.74 | 11.79 | 12.92 | 14.76 | - | 11.524 |
+| UV index | 0.240 | 0.316 | 0.233 | 2.322 | - | 0.189 |
+
+\* Offline diagnostic only: not published at the issue time, never a candidate.
 
 ## +24 h
 
-| Metric | Random Forest | LSTM | SARIMAX | Persistence | GFS |
-|---|---|---|---|---|---|
-| Temperature (C) | 1.077 | 1.083 | 1.171 | 1.491 | 1.554 |
-| Humidity (%) | 6.68 | 6.50 | 9.03 | 11.55 | 14.13 |
-| Rainfall (mm) | 0.047 | 0.031 | 0.045 | 0.050 | 0.031 |
-| Rain (Brier) | 0.036 | 0.038 | - | 0.081 | 0.049 |
-| Wind speed (m/s) | 0.830 | 0.835 | 1.182 | 1.708 | 1.530 |
-| Direction (deg) | 18.1 | 17.8 | 30.6 | 43.3 | 21.3 |
-| US AQI | 15.19 | 12.92 | 13.84 | 15.92 | - |
-| UV index | 0.240 | 0.331 | 0.235 | 0.236 | - |
+| Metric | Random Forest | LSTM | SARIMAX | Persistence | GFS | Seasonal naive* |
+|---|---|---|---|---|---|---|
+| Temperature (C) | 1.077 | 1.083 | 1.171 | 1.491 | 1.554 | 0.844 |
+| Humidity (%) | 6.68 | 6.50 | 9.03 | 11.55 | 14.13 | 7.225 |
+| Rainfall (mm) | 0.047 | 0.031 | 0.045 | 0.050 | 0.031 | 0.041 |
+| Rain (Brier) | 0.036 | 0.038 | - | 0.081 | 0.049 | 0.057 |
+| Wind speed (m/s) | 0.830 | 0.835 | 1.182 | 1.708 | 1.530 | 1.158 |
+| Direction (deg) | 18.1 | 17.8 | 30.6 | 43.3 | 21.3 | 26.0 |
+| US AQI | 15.19 | 12.92 | 13.84 | 15.92 | - | 11.513 |
+| UV index | 0.240 | 0.331 | 0.235 | 0.236 | - | 0.190 |
+
+\* Offline diagnostic only: not published at the issue time, never a candidate.
 
 ## Champion by horizon
 
@@ -196,14 +200,15 @@ One 24-hour forecast for one target, one thread.
 - Random Forest and LSTM need only those live inputs.
 - SARIMAX also needs observed history. The local files are 188 h old, against
   the 144 h (weather) and 24 h (air) assumed in evaluation; accuracy at that
-  age is unmeasured. No live history refresh exists for it.
+  age is unmeasured. Splicing the live APIs' last 16 days onto it restores 24 h
+  for air quality (`RETROSPECTIVE_EVALUATION.md`); the live script does not yet.
 
 Reload and path checks show that saved models run and repeat themselves. They
 say nothing about accuracy. The live forecast has no observations to score yet.
 
 ## Retraining
 
-- None is needed to evaluate the champions on 2026.
+- 2026 results are in `RETROSPECTIVE_EVALUATION.md`.
 - Before serving, refit the champions with data up to the latest readable date,
   after the 2026 retrospective evaluation.
 - Optional: an LSTM US AQI run with a lower learning rate or dropout, fixed in

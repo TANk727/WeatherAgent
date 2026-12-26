@@ -41,25 +41,29 @@ models reproduced their predictions exactly.
 
 MAE on identical rows (8,664; 8,225 for direction).
 
-| Metric | SARIMAX | Random Forest | Persistence | GFS |
-|---|---|---|---|---|
-| Temperature (C) | 1.17 | 1.08 | 1.49 | 1.55 |
-| Humidity (%) | 9.0 | 6.7 | 11.5 | 14.1 |
-| Precipitation (mm) | 0.045 | 0.047 | 0.050 | 0.031 |
-| Wind speed (m/s) | 1.18 | 0.83 | 1.71 | 1.53 |
-| Wind direction (deg) | 30.6 | 18.1 | 43.3 | 21.3 |
-| US AQI | 13.8 | 15.2 | 15.9 | - |
-| UV index | 0.235 | 0.240 | 0.236 | - |
+| Metric | SARIMAX | Random Forest | Persistence | GFS | Seasonal naive* |
+|---|---|---|---|---|---|
+| Temperature (C) | 1.17 | 1.08 | 1.49 | 1.55 | 0.844 |
+| Humidity (%) | 9.0 | 6.7 | 11.5 | 14.1 | 7.225 |
+| Precipitation (mm) | 0.045 | 0.047 | 0.050 | 0.031 | 0.041 |
+| Wind speed (m/s) | 1.18 | 0.83 | 1.71 | 1.53 | 1.158 |
+| Wind direction (deg) | 30.6 | 18.1 | 43.3 | 21.3 | 26.0 |
+| US AQI | 13.8 | 15.2 | 15.9 | - | 11.513 |
+| UV index | 0.235 | 0.240 | 0.236 | - | 0.190 |
+
+\* Offline diagnostic only: not published at the issue time, never a candidate.
 
 Rain at +24 h, F1: SARIMAX 0.03, Random Forest 0.19, persistence 0.13,
 GFS 0.18.
 
 All horizons and folds: `data/processed/sarimax/metrics.csv`.
 
-**Correction (27 December 2026):** this report first compared SARIMAX with
-seasonal naive. That baseline uses the value at target - 24 h, which is not
-published at the issue time, so it is an offline diagnostic and not a
-competitor. Its scores remain in `metrics.csv`.
+**Correction (27 December 2026):** this report first ranked SARIMAX against
+seasonal naive as if it could run live. It cannot: its input is not published at
+the issue time. It is shown for the assignment's comparison only.
+
+Order selection was also rechecked without labels unpublished at the 2025 Q1
+cutoff; every order is unchanged.
 
 ## Reading the results
 
