@@ -156,6 +156,46 @@ class EngineeredTests(unittest.TestCase):
         self.assertEqual([r["inserted"] for r in second], [0, 72])
         self.assertEqual([g.batches for g in self.store.groups.values()], [[3], [72]])
 
+    def test_a_failed_group_does_not_stop_the_other_and_is_reported(self):
+        self.put(self.frames(start=460, hours=1))
+        real = engineered.write
+
+        def failing(store, feature_class, spec, frame, sleep):
+            result = real(store, feature_class, spec, frame, sleep)
+            if spec.name == "engineered_issue_features":
+                raise RuntimeError("Could not read data")
+            return result
+
+        with mock.patch.object(engineered, "write", failing):
+            with self.assertRaisesRegex(engineered.FeatureError, "not verified"):
+                self.update()
+        self.assertEqual(len(self.table(1)), 168 * 24)
+
+    def test_rows_missing_after_an_insert_are_an_error(self):
+        self.put(self.frames(start=460, hours=1))
+        horizon = self.store.groups[engineered.specs()[1].name]
+        real = horizon.insert
+
+        def lossy(frame, **kwargs):
+            real(frame[frame["horizon_h"] < 24], **kwargs)
+
+        with mock.patch.object(horizon, "insert", lossy):
+            with self.assertRaises(engineered.FeatureError):
+                self.update()
+
+    def test_a_passing_read_error_is_retried(self):
+        self.put(self.frames(start=460, hours=1))
+        real, calls = Query.read, []
+
+        def flaky(query):
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("Could not read data")
+            return real(query)
+
+        with mock.patch.object(Query, "read", flaky):
+            self.assertIn("horizon rows added", self.update())
+
     def test_differences_are_reported(self):
         frames = self.frames()
         self.put(frames)

@@ -143,7 +143,12 @@ also when the hour is already ingested. Raw ingestion stays hourly. Features are
 uploaded only when **24 or more hours** are missing, in one batch holding every
 hourly issue time and all 24 horizons (one commit and one job per table a day
 instead of 24). The batch looks back 168 hours, so skipped or failed runs heal.
-A failure is a warning, never a failed ingestion run.
+Both groups are attempted even if one fails; reads are retried; every usable hour
+must then hold its issue row and all 24 horizons. Otherwise the run fails (raw
+readings are already stored). On 26 December (UTC) the first daily upload stored
+issue rows but no horizon rows and still passed; 576 rows were added by hand with
+`ingest_features.py --update` and verified (26,182 hours, 628,368 horizon rows,
+no gaps or duplicates).
 
 Nothing is kept on the runner between runs. Each hour is **rebuilt** from the
 Open-Meteo Previous Runs and Air Quality archives, using only what was published

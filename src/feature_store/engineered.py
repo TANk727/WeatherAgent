@@ -35,6 +35,8 @@ BATCH_HOURS = 24
 LOOKBACK_HOURS = 168
 # One query over the whole horizon table exceeds the query service's deadline.
 CHUNK = pd.Timedelta(days=60)
+# The query service fails now and then; a read is repeated before giving up.
+READ_ATTEMPTS = 3
 
 
 class FeatureError(RuntimeError):
@@ -125,7 +127,15 @@ def read(group, spec: FeatureGroup, existed: bool, since, until,
     while start <= until:
         end = min(start + CHUNK - features.HOUR, until)
         query = group.select(columns) if columns else group.select_all()
-        parts.append(query.filter((when >= start) & (when <= end)).read())
+        query = query.filter((when >= start) & (when <= end))
+        for attempt in range(1, READ_ATTEMPTS + 1):
+            try:
+                parts.append(query.read())
+                break
+            except Exception:  # SDK raises many types
+                if attempt == READ_ATTEMPTS:
+                    raise
+                sleep(30 * attempt)
         start = end + features.HOUR
     filled = [part for part in parts if len(part)]
     return _utc(pd.concat(filled, ignore_index=True)) if filled else empty
@@ -245,10 +255,23 @@ def update(store, feature_class, lat: float, lon: float, now: datetime | None = 
     if not len(good):
         return f"engineered features: {skipped} hours lack current inputs; nothing stored"
     frames = to_frames(issue.loc[good], horizon[horizon["issue_time"].isin(good)], now)
-    results = [write(store, feature_class, spec, frame, sleep)
-               for spec, frame in zip(specs(), frames)]
+    results, errors = [], []
+    for spec, frame in zip(specs(), frames):
+        # One group failing must not leave the other unwritten.
+        try:
+            results.append(write(store, feature_class, spec, frame, sleep))
+        except jobs.JobFailed:
+            raise
+        except Exception as exc:  # SDK raises many types
+            errors.append(f"{spec.name}: {type(exc).__name__}: {str(exc)[:200]}")
+    if errors:
+        raise FeatureError(f"upload not verified: {'; '.join(errors)}")
     problems = [p for r in results for p in r["problems"]]
     if problems:
         raise FeatureError(f"read-back differs: {problems[:3]}")
+    unfinished = missing_hours(store, since, until, sleep).intersection(good)
+    if len(unfinished):
+        raise FeatureError(f"incomplete upload: {len(unfinished)} hours still lack rows, "
+                           f"first {unfinished.min():%Y-%m-%d %H}:00 UTC")
     return (f"engineered features: {results[0]['inserted']} issue rows, "
             f"{results[1]['inserted']} horizon rows added, {skipped} hours skipped")

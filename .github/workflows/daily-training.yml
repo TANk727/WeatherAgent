@@ -12,6 +12,10 @@ on:
         type: choice
         options: [manual, drift]
         default: manual
+      dry_run:
+        description: "Never publish, whatever MODEL_PROMOTION says"
+        type: boolean
+        default: true
       families:
         description: "Space separated: random_forest lstm sarimax (empty: default)"
         required: false
@@ -59,13 +63,14 @@ jobs:
         # set to "enabled". User input reaches the script only through env.
         run: |
           args=(--reason "$REASON")
-          if [ "$PROMOTION" = "enabled" ]; then args+=(--promote); fi
+          if [ "$PROMOTION" = "enabled" ] && [ "$DRY_RUN" != "true" ]; then args+=(--promote); fi
           if [ -n "$FAMILIES" ]; then read -ra chosen <<< "$FAMILIES"; args+=(--families "${chosen[@]}"); fi
           python scripts/daily_training.py "${args[@]}"
         env:
           REASON: ${{ github.event_name == 'repository_dispatch' && 'drift' || inputs.reason || 'schedule' }}
           FAMILIES: ${{ inputs.families }}
           PROMOTION: ${{ vars.MODEL_PROMOTION }}
+          DRY_RUN: ${{ inputs.dry_run }}
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
           HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
       - name: Keep the report

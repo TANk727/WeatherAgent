@@ -4,9 +4,10 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 ## RESUME HERE
 
-**Next:** review Phase 6C, then decide on commit, push and promotion
-(`TRAINING.md`). Scheduled inference, monitoring, agents and dashboard are not
-started.
+**Next:** review the Phase 6C integration fixes (committed locally), then decide
+on commit, push and a manual dry run (`TRAINING.md`). Keep `MODEL_PROMOTION`
+off: the 2025 replay supports it only weakly. Earliest live comparison: AQI and
+UV 5 January 2027, weather targets 10 January (Pakistan time).
 
 **Done:** phases 1 to 6B. The champion bundle `20261226T1900Z` (no holdout
 score) and, separately, the SARIMAX challengers are version 1 in the Model
@@ -33,11 +34,9 @@ refresh succeeded 26 December 10:35 UTC (ERA5 to 20 December, CAMS to 24).
 
 **Pending verification** (as of 26 December 21:30 UTC):
 
-- **First daily feature upload half done** (21:17 UTC on 26 December): issue rows
-  are stored to 26 December 21:00, horizon rows only to 25 December 21:00. The
-  run warned "Could not read data using Hopsworks Query Service" and still
-  passed. The next hourly run should add the horizon rows; check this, and catch
-  up before 1 January if not.
+- Feature gap repaired (26 December 21:48 UTC): 26,182 issue hours and 628,368
+  horizon rows to 26 December 21:00, no gaps or duplicates. GitHub still runs
+  the old code, which passes on a failed upload until the fix is pushed.
 - Daily history refresh due 03:43 UTC on 27 December.
 - Daily training has never run on GitHub; Linux installation was checked from
   package index metadata only.

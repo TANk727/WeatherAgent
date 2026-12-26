@@ -20,7 +20,7 @@ CAMS 24 h).
 ## Schedule
 
 `daily-training.yml` runs after a successful "Daily history refresh", on manual
-dispatch, or on `repository_dispatch` `drift-detected` (no drift monitor exists
+dispatch (a dry run unless `dry_run` is unticked), or on `repository_dispatch` `drift-detected` (no drift monitor exists
 yet). Random Forest and LSTM daily; SARIMAX on Sundays. SARIMAX is never
 promoted. One run at a time, 150 minute limit, report kept 30 days.
 
@@ -38,22 +38,69 @@ not timed separately.
 
 ## Evaluation
 
-- V_start is the challengers' training cutoff. The window is 7 issue days from
+The rule is `config/promotion_rule.json`, adopted 26 December 22:00 UTC, before
+any live score existed: 6-day window, 4 of 6 daily wins, 2% improvement. A window
+that starts before adoption is never scored.
+
+- V_start is the challengers' training cutoff; the window is the issue days from
   V_start, all 24 horizons, every label readable.
 - V_start must be at least 24 h after the champion's training cutoff, so neither
   model was fitted with any validation label. Otherwise no score is computed.
 - All models are scored on the same rows; 90% of the window must be scorable.
-- Promotion needs 2% lower error (MAE; Brier for rain probability; angular error
-  for direction, calm hours excluded) and a better daily mean on 4 of 7 days.
+- Error is MAE; Brier for rain probability; angular error for direction, calm
+  hours excluded.
 - Rain targets also need 24 wet hours and must beat forecasting no rain. Their
   outputs stay experimental.
-- The better of Random Forest and LSTM is taken. Choosing the best of two on the
-  same window favours the challenger slightly.
+- The better of Random Forest and LSTM is taken, which favours the challenger
+  slightly.
 - Frozen 2026 results are never read.
 
-With the champion fitted 26 December 19:00 UTC, the first possible comparison is
-about **6 January 2027 for AQI and UV** and **11 January for weather targets**.
-Both are after the 5 January deadline, so no promotion can happen before it.
+## Earliest possible comparison (Pakistan time, UTC+5)
+
+Champion cutoff: 27 December 00:00 PKT, all targets. Window: issue hours from
+28 December 05:00 to 3 January 05:00; last label 4 January 04:00.
+
+| Targets | Label delay | Labels readable | First history refresh with them |
+|---|---|---|---|
+| US AQI, UV | 24 h | 5 January 04:00 | 5 January 08:43 |
+| Temperature, humidity, rainfall, rain probability, wind speed, wind direction | 6 days | 10 January 04:00 | 10 January 08:43 |
+
+The refresh is scheduled at 08:43 PKT but has started as late as 15:35, and
+training follows it and takes about an hour. A late provider moves the date.
+AQI and UV can first be compared **on the deadline day**, only if the workflow is
+pushed and runs; weather targets cannot be before it.
+
+## Historical replay (2025)
+
+    python scripts/replay_promotion.py      # local, writes data/processed/replay/
+
+59 consecutive 6-day windows per target, on predictions the 2025 fold models
+made for rows they had not seen. Each target was run twice, starting from Random
+Forest and from LSTM. "Held" means the promoted model was still better in the
+following window.
+
+| Target | Promotions | Held | Error following the rule vs never promoting: from RF | from LSTM |
+|---|---|---|---|---|
+| Temperature | 37 | 25/37 | 1.028 vs 1.033 | 1.030 vs 1.048 |
+| Humidity | 35 | 17/33 | 6.127 vs 6.323 | 6.091 vs 6.029 |
+| Rainfall amount | 1 | 1/1 | 0.0411 vs 0.0404 | 0.0309 vs 0.0309 |
+| Rain probability (Brier) | 1 | 1/1 | 0.0343 vs 0.0343 | 0.0354 vs 0.0376 |
+| Wind speed | 31 | 13/29 | 0.738 vs 0.766 | 0.737 vs 0.742 |
+| Wind direction | 29 | 18/29 | 16.15 vs 16.51 | 16.06 vs 16.05 |
+| US AQI | 13 | 9/13 | 12.12 vs 14.60 | 12.00 vs 11.72 |
+| UV index | 21 | 11/21 | 0.248 vs 0.238 | 0.249 vs 0.316 |
+
+A promotion after the last window of a run has no following window to judge it.
+Overall 95 of 164 judged promotions held (58%). Following the rule gave lower
+error in 9 of 16 runs, higher in 5, the same in 2. It mostly rescues a weak
+starting family and often hurts a strong one. For humidity, wind speed and UV a
+win is close to a coin toss at the next window, so the replay does not support
+switching promotion on for them.
+
+Limits: it tests the rule, not the models. The families were chosen using these
+folds, fold models are refitted quarterly rather than daily, and SARIMAX is not
+promotable so it is not replayed. The first run found that calm hours counted
+against wind direction coverage; that was fixed (no threshold changed).
 
 ## Promotion and state
 
@@ -70,11 +117,17 @@ Rollback is publishing a manifest that names an earlier version (no command
 yet). Downloaded manifests are checked for integrity, but the trust anchor after
 the first promotion is the registry itself, and joblib files can run code.
 
-`forecast_now.py` still reads the local bundle; it does not follow the manifest.
+## Inference
+
+`forecast_now.py` uses `src/forecasting/champion.py`: the version the manifest
+names (the committed pin before any promotion), else the last bundle verified on
+this machine (`models/champion_cache/`), else `models/production` if it matches
+the pin. Every file's hash is checked before anything is loaded. `--offline`
+skips the registry.
 
 ## To activate
 
 1. Push (changes what GitHub runs). The workflow uses the existing
    `HOPSWORKS_API_KEY` and `HOPSWORKS_PROJECT` secrets.
-2. Run it once by hand and read the report.
+2. Run it once by hand with `dry_run` ticked and read the report.
 3. When wanted, set the repository variable `MODEL_PROMOTION` to `enabled`.

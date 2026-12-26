@@ -11,7 +11,7 @@ try:
 
     from src.feature_store import engineered
     from src.forecasting import features, inference, registry
-    from src.training import candidates, data, promotion
+    from src.training import candidates, data, promotion, replay
     from tests.test_registry import FakeRegistry
 except ImportError:  # training libraries are not installed
     promotion = None
@@ -48,19 +48,37 @@ class WindowTests(unittest.TestCase):
         return promotion.window(label, CHAMPION_CUTOFF, now, now)
 
     def test_no_comparison_until_enough_unseen_labels(self):
-        early = self.window("2027-01-05 00:00+00:00")
+        early = self.window("2027-01-04 00:00+00:00")
         self.assertFalse(early.eligible)
         self.assertIn("insufficient unseen labels", early.reason)
         # ERA5 labels arrive 6 days late, air labels after 1 day.
-        self.assertTrue(self.window("2027-01-12 00:00+00:00").eligible)
-        self.assertTrue(self.window("2027-01-06 00:00+00:00", "us_aqi").eligible)
+        self.assertTrue(self.window("2027-01-10 23:00+00:00").eligible)
+        self.assertTrue(self.window("2027-01-04 23:00+00:00", "us_aqi").eligible)
+        self.assertFalse(self.window("2027-01-04 22:00+00:00", "us_aqi").eligible)
 
     def test_window_is_after_the_champion_cutoff_and_fully_labelled(self):
         span = self.window("2027-02-01 05:00+00:00")
         self.assertGreater(span.start, pd.Timestamp(CHAMPION_CUTOFF))
-        self.assertEqual(span.end - span.start, promotion.WINDOW)
+        self.assertEqual(span.end - span.start, pd.Timedelta(days=6))
         readable = pd.Timestamp("2027-02-01 05:00+00:00") - pd.Timedelta(days=6)
         self.assertLessEqual(span.end - features.HOUR + features.HOUR * 24, readable)
+
+    def test_first_eligible_agrees_with_the_window_rule(self):
+        for target, models in promotion.TARGETS.items():
+            found = promotion.first_eligible(target, CHAMPION_CUTOFF)
+            at, newest = found["labels_readable"], found["newest_label"]
+            self.assertTrue(promotion.window(models[0], CHAMPION_CUTOFF, newest, at).eligible)
+            self.assertFalse(promotion.window(models[0], CHAMPION_CUTOFF, newest,
+                                              at - features.HOUR).eligible)
+            self.assertGreaterEqual(found["first_refresh"], at)
+
+    def test_the_rule_is_prospective(self):
+        later = promotion.Rule(6, 4, 0.02, pd.Timestamp("2027-03-01", tz="UTC"))
+        span = promotion.window("us_aqi", CHAMPION_CUTOFF, "2027-02-20 00:00+00:00",
+                                "2027-02-20 00:00+00:00", later)
+        self.assertFalse(span.eligible)
+        with self.assertRaises(promotion.PromotionError):
+            promotion.Rule(6, 7, 0.02, later.adopted_at)
 
     def test_retrospective_period_can_never_be_eligible(self):
         for month in range(1, 13):
@@ -100,7 +118,7 @@ class DecisionTests(unittest.TestCase):
                                  pd.Timestamp("2027-02-01", tz="UTC"))
         start = pd.Timestamp("2027-01-01", tz="UTC")
         self.mask = ((self.frames.horizon["issue_time"] >= start)
-                     & (self.frames.horizon["issue_time"] < start + promotion.WINDOW)).to_numpy()
+                     & (self.frames.horizon["issue_time"] < start + promotion.RULE.window)).to_numpy()
         self.champion = np.where(self.mask, 1.0, np.nan)
 
     def decide(self, challengers, target="temperature_c"):
@@ -135,6 +153,16 @@ class DecisionTests(unittest.TestCase):
         self.assertIsNone(report["promote"])
         self.assertIn("wet hours", report["reason"])
 
+    def test_calm_hours_do_not_count_against_direction_coverage(self):
+        n = len(self.frames.targets)
+        calm = np.arange(n) % 2 == 0
+        self.frames.targets["target_wind_speed_ms"] = np.where(calm, 0.1, 5.0)
+        champion = np.where(calm, np.nan, self.champion)
+        report = promotion.decide(self.frames, "wind_direction_deg", champion,
+                                  {"lstm": champion * 0.9}, self.mask)
+        self.assertEqual(report["promote"], "lstm")
+        self.assertEqual(report["rows"], report["rows_in_window"])
+
     def test_direction_error_wraps_and_skips_calm_hours(self):
         n = len(self.frames.targets)
         self.frames.targets["target_wind_direction_deg"] = 359.0
@@ -143,6 +171,30 @@ class DecisionTests(unittest.TestCase):
         error = promotion.errors(self.frames, "wind_direction_deg", north, np.ones(n, bool))
         self.assertAlmostEqual(float(np.nanmax(error)), 1.0, places=4)
         self.assertEqual(int(np.isnan(error).sum()), (n + 1) // 2)
+
+
+@unittest.skipIf(promotion is None, "training libraries not installed")
+class ReplayTests(unittest.TestCase):
+    setUp = DecisionTests.setUp
+
+    def test_windows_stay_before_2026_and_do_not_overlap(self):
+        spans = list(replay.windows("2025-10-01 00:00+00:00", "2026-01-01 00:00+00:00", promotion.RULE))
+        self.assertTrue(all(a[1] == b[0] for a, b in zip(spans, spans[1:])))
+        self.assertLessEqual(spans[-1][1] + features.HOUR * 23,
+                             pd.Timestamp("2026-01-01", tz="UTC"))
+
+    def test_a_decision_is_judged_only_on_the_following_window(self):
+        start = pd.Timestamp("2027-01-01", tz="UTC")
+        rule = promotion.Rule(3, 2, 0.02, start)
+        spans = [(start, start + rule.window), (start + rule.window, start + 2 * rule.window)]
+        later = (self.frames.horizon["issue_time"] >= spans[1][0]).to_numpy()
+        ones = np.ones(len(later))
+        # Better in the first window, worse in the second.
+        other = np.where(later, 2.0, 0.5)
+        run = replay.replay(self.frames, "temperature_c",
+                            {"random_forest": ones, "lstm": other}, spans,
+                            "random_forest", rule)
+        self.assertEqual((run["judged"], run["held"]), (1, 0))
 
 
 @unittest.skipIf(promotion is None, "training libraries not installed")
@@ -233,7 +285,7 @@ class ConfigurationTests(unittest.TestCase):
     def test_promotion_is_opt_in(self):
         workflow = (ROOT / ".github" / "workflows" / "daily-training.yml").read_text(
             encoding="utf-8")
-        self.assertIn('if [ "$PROMOTION" = "enabled" ]; then args+=(--promote); fi', workflow)
+        self.assertIn('if [ "$PROMOTION" = "enabled" ] && [ "$DRY_RUN" != "true" ]; then args+=(--promote); fi', workflow)
         self.assertEqual(workflow.count("--promote"), 1)
         self.assertNotIn("AQICN", workflow)
 

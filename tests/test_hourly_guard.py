@@ -139,13 +139,13 @@ class GuardTests(unittest.TestCase):
         self.assertEqual((code, calls, update.call_count), (0, [], 2))
         self.assertIn("features ok", output)
 
-    def test_feature_failure_never_fails_ingestion(self):
+    def test_feature_failure_fails_the_run_but_keeps_raw_rows(self):
         from src.feature_store import engineered
 
         with mock.patch.object(engineered, "update", side_effect=RuntimeError("x FAKE-hw")):
             code, _, output = self.run_at(NOW)
-        self.assertEqual((code, self.group.batches), (0, [6]))
-        self.assertIn("engineered features failed", output)
+        self.assertEqual((code, self.group.batches), (1, [6]))
+        self.assertIn("FAIL: engineered features", output)
         self.assertNotIn("FAKE-hw", output)
 
     def test_exhausted_feature_job_fails_the_run_after_raw_rows_are_stored(self):

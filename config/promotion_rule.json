@@ -1,0 +1,7 @@
+{
+  "note": "Fixed before any live score was computed. Changing it later needs a new adopted_at; windows that start earlier are never scored.",
+  "adopted_at": "2026-12-26T22:00:00+00:00",
+  "window_days": 6,
+  "min_days_better": 4,
+  "min_improvement": 0.02
+}

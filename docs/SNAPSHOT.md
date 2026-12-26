@@ -35,7 +35,8 @@ scheduled inference, agent or dashboard exists (`src/agents/` is empty).
 | `refit_champions.py` (`--fetch`) | Refit frozen champions into `models/production/` | manual |
 | `model_registry.py champions\|sarimax` (`--write`) | Register and verify in the Model Registry | manual |
 | `daily_training.py` (`--promote`) | Train, compare with champions, optionally publish | `.github/workflows/daily-training.yml`, after history refresh (not pushed) |
-| `forecast_now.py` | Forecast the current hour with that bundle | manual |
+| `forecast_now.py` (`--offline`) | Forecast with the approved champion, verified fallback | manual |
+| `replay_promotion.py` | Replay the promotion rule on 2025 | manual |
 | `run_eda.py`, `measure_forecast_gap.py` | Offline reports | manual |
 | `check_data_sources.py`, `check_hopsworks.py` | Live connectivity checks | manual |
 
@@ -46,8 +47,8 @@ scheduled inference, agent or dashboard exists (`src/agents/` is empty).
 | `src/config.py` | Settings, secret redaction |
 | `src/data/` | Providers (`live.py`, `openmeteo.py`), `validation.py`, `splits.py` (folds, test start) |
 | `src/feature_store/` | `connection.py` (TLS), `schemas.py`, `ingestion.py`, `live_store.py` (hourly guard), `engineered.py`, `refresh.py`, `jobs.py` (job retries) |
-| `src/forecasting/` | `features.py`, `dataset.py` (targets, masks), `baselines.py`, `selection.py`, `forest.py`, `sarimax.py`, `lstm.py`, `inference.py`, `live_inputs.py`, `registry.py` |
-| `src/training/` | `data.py` (tables from Hopsworks), `candidates.py`, `promotion.py`; `config/training_config.json` |
+| `src/forecasting/` | `features.py`, `dataset.py` (targets, masks), `baselines.py`, `selection.py`, `forest.py`, `sarimax.py`, `lstm.py`, `inference.py`, `live_inputs.py`, `registry.py`, `champion.py` |
+| `src/training/` | `data.py` (tables from Hopsworks), `candidates.py`, `promotion.py`, `replay.py`; `config/training_config.json`, `config/promotion_rule.json` |
 | `tests/` | Offline; `test_live_data_sources.py` is the only live one |
 
 ## Local files (ignored by Git)
