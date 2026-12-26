@@ -4,32 +4,42 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 ## RESUME HERE
 
-**SARIMAX (Phase 5C) is trained and validated locally** (`SARIMAX.md`),
-committed locally.
+**Next: Phase 6B, Hopsworks Model Registry**, not started. It writes to
+Hopsworks, so agree its scope before any upload. Use
+`src/feature_store/connection.py`.
 
-**LSTM (Phase 5D)** is trained and validated locally (`LSTM.md`),
-committed locally.
+**Done:** phases 1 to 6A. The refitted champion bundle is local:
+`models/production/20261226T1900Z` (`INFERENCE.md`); it has no holdout score.
+SARIMAX files are kept for later challenger evaluation.
 
-**Model comparison (Phase 5E)** is committed (`MODEL_COMPARISON.md`).
+**Champions** (frozen; 2026 pooled, `RETROSPECTIVE_EVALUATION.md`):
 
-**2026 retrospective evaluation (Phase 5F)** is committed
-(`RETROSPECTIVE_EVALUATION.md`). Champions are frozen: Random Forest for
-temperature, rain probability and UV; LSTM for the rest. Rainfall amount failed
-(no better than all zeros). Do not tune on 2026.
+| Target | Model | Score |
+|---|---|---|
+| Temperature | Random Forest | MAE 0.82 C |
+| Humidity | LSTM | MAE 5.46% |
+| Wind speed, direction | LSTM | MAE 0.71 m/s, 12.1 deg |
+| US AQI | LSTM | MAE 10.2 |
+| UV index | Random Forest | MAE 0.199 |
+| Rain probability | Random Forest | Brier 0.034; almost no hour reaches 0.5 |
+| Rainfall amount | LSTM | Failed: no better than all zeros |
 
-**Phase 6A** (champion refit, local inference) is committed
-(`INFERENCE.md`). Not yet: registry, scheduled inference, monitoring.
-No next task is approved.
+Do not tune on 2026 or change the frozen files. Rainfall outputs are
+experimental and unsuitable for warnings.
 
-**Deployment:** `origin/main` = `f1d52fb` (26 December). Live ingestion
-succeeded on it at 14:17 UTC. Live timeout 30 minutes, daily 45.
+**Deployment:** `origin/main` = `f59e358`, pushed 26 December. Workflows and
+ingestion code are unchanged since `f1d52fb`. Live timeout 30 minutes, daily 45.
 
-**Check first (not yet seen on the new code):**
+**Pending verification** (as of 26 December 19:58 UTC):
 
-- First daily feature upload, expected with the run around 21:17 UTC on
-  26 December, once 24 hours are pending. If uploads stall, catch up before
-  1 January (7-day lookback; `FEATURE_ENGINEERING.md`).
-- Daily history refresh at 03:43 UTC.
+- A successful live run on `f59e358` (none yet; next about 20:17 UTC).
+- First daily feature upload, expected around 21:17 UTC on 26 December, once 24
+  hours are pending. If uploads stall, catch up before 1 January (7-day
+  lookback; `FEATURE_ENGINEERING.md`).
+- Daily history refresh at 03:43 UTC on 27 December.
+- The frozen-file check hashes exact bytes: a fresh Windows checkout would
+  probably fail it through line-ending conversion. A `.gitattributes` rule for
+  `scripts/evaluate_2026.py` is not yet added or tested.
 
 **Blockers:** none.
 
@@ -51,7 +61,8 @@ succeeded on it at 14:17 UTC. Live timeout 30 minutes, daily 45.
 | 5E. Model comparison | Done on 2025 folds (`MODEL_COMPARISON.md`) |
 | 5F. 2026 retrospective evaluation | Done (`RETROSPECTIVE_EVALUATION.md`) |
 | 6A. Champion refit and local inference | Done locally (`INFERENCE.md`) |
-| Other models, agents, dashboard | Not started |
+| 6B. Hopsworks Model Registry | Next, not started |
+| Scheduled inference, monitoring, agents, dashboard | Not started |
 
 ## Remote resources
 

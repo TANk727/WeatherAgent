@@ -14,8 +14,8 @@ State and next task are in `PROJECT_STATUS.md`. Details are in the linked docs.
     local CSVs --> build_features.py --> run_baselines.py --> train_forest.py
 
 Hopsworks holds offline Hudi groups. Training runs locally on CPU from local
-Parquet, not from Hopsworks. No inference service, agent or dashboard exists
-(`src/agents/` is empty).
+Parquet, not from Hopsworks. Inference is local only (`INFERENCE.md`); no
+scheduled inference, agent or dashboard exists (`src/agents/` is empty).
 
 ## Entry points
 
