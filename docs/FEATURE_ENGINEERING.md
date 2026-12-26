@@ -157,8 +157,8 @@ apart, and Open-Meteo does not promise that archived values never change.
 Stored rows are never rewritten, and `ingested_at` records when each was built.
 
 Manual catch-up (uploads at once):
-`ingest_features.py --update --since 2026-12-18T00`. The daily batch **takes
-effect on GitHub only after a push to `main`**.
+`ingest_features.py --update --since 2026-12-18T00`. The daily batch is deployed
+on GitHub (pushed 26 December).
 
 ### Quotas
 

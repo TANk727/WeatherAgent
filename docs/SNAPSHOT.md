@@ -1,0 +1,62 @@
+# Snapshot: architecture and entry points
+
+State and next task are in `PROJECT_STATUS.md`. Details are in the linked docs.
+
+## Data flow
+
+    OpenWeather, AQICN --> scripts/ingest_live.py --> live_modelled_conditions
+                                  |
+    Open-Meteo archives ----------+--> engineered_issue_features
+    (GFS previous runs, CAMS)          engineered_horizon_features (daily batch)
+
+    Open-Meteo ERA5, CAMS --> scripts/refresh_history.py --> *_reference_hourly
+
+    local CSVs --> build_features.py --> run_baselines.py --> train_forest.py
+
+Hopsworks holds offline Hudi groups. Training runs locally on CPU from local
+Parquet, not from Hopsworks. No inference service, agent or dashboard exists
+(`src/agents/` is empty).
+
+## Entry points
+
+| Command (`python scripts/...`) | Does | Run by |
+|---|---|---|
+| `ingest_live.py` (`--dry-run`) | Current readings, then feature catch-up | `.github/workflows/live-ingestion.yml`, hourly |
+| `refresh_history.py` (`--dry-run`) | Append ERA5 and CAMS hours | `.github/workflows/daily-history.yml`, daily |
+| `ingest_features.py --update` | Upload missing feature hours now | manual |
+| `backfill_history.py` | Download history CSVs, resumable | manual |
+| `build_features.py` (`--live`) | Local feature Parquet | manual |
+| `run_baselines.py` | Baselines and 40-feature subsets | manual |
+| `train_forest.py --max-samples 100000` | Random Forests (`requirements-train.txt`) | manual |
+| `run_eda.py`, `measure_forecast_gap.py` | Offline reports | manual |
+| `check_data_sources.py`, `check_hopsworks.py` | Live connectivity checks | manual |
+
+## Code
+
+| Path | Holds |
+|---|---|
+| `src/config.py` | Settings, secret redaction |
+| `src/data/` | Providers (`live.py`, `openmeteo.py`), `validation.py`, `splits.py` (folds, test start) |
+| `src/feature_store/` | `connection.py` (TLS), `schemas.py`, `ingestion.py`, `live_store.py` (hourly guard), `engineered.py`, `refresh.py`, `jobs.py` (job retries) |
+| `src/forecasting/` | `features.py`, `dataset.py` (targets, masks), `baselines.py`, `selection.py`, `forest.py`, `live_inputs.py` |
+| `tests/` | Offline; `test_live_data_sources.py` is the only live one |
+
+## Local files (ignored by Git)
+
+| Path | Holds |
+|---|---|
+| `data/processed/*.csv` | ERA5, CAMS and forecast history |
+| `data/processed/features/` | `issue_features`, `horizon_features`, `targets` Parquet |
+| `data/processed/baselines/` | `feature_subsets.json`, `metrics.csv` |
+| `data/processed/random_forest/` | `metrics.csv` |
+| `models/random_forest/` | Nine models with JSON metadata |
+
+## Documents
+
+| Topic | File in `docs/` |
+|---|---|
+| Sources and limits | `DATA_FEASIBILITY.md`, `DATA_CONTRACT.md` |
+| History, EDA, forecast gap | `HISTORICAL_DATA.md`, `EDA_REPORT.md`, `FORECAST_GAP.md` |
+| Features, batching, retries | `FEATURE_ENGINEERING.md` |
+| Models | `BASELINES.md`, `RANDOM_FOREST.md` |
+| Hopsworks, scheduling | `HOPSWORKS_SETUP.md`, `AUTOMATION_SETUP.md`, `CRON_JOB_SETUP.md` |

@@ -1,31 +1,24 @@
 # AgentWeather
 
-Automated weather and air-quality forecasting for Karachi, Pakistan.
-Submission deadline: 5 January 2027. Current phase: 3D (scheduled ingestion, see
-`docs/AUTOMATION_SETUP.md` and `docs/PROJECT_STATUS.md`). No other feature groups, feature
-engineering, model training, agents or dashboard without approval.
+Weather and air-quality forecasting for Karachi, Pakistan.
+Submission deadline: 5 January 2027.
 
-## Commands (PowerShell, from the repository root)
+## Start here
+
+Read the `RESUME HERE` section of `docs/PROJECT_STATUS.md`. Open
+`docs/SNAPSHOT.md` to locate code, then read only the files and sections the
+task needs. Do not load other docs up front.
+
+No new feature groups, model training, agents or dashboard without approval.
+
+## Environment (PowerShell, repository root)
 
     .\.venv\Scripts\Activate.ps1
     python -m unittest discover -s tests          # offline
-    python scripts/check_data_sources.py          # live, small samples
-    python scripts/backfill_history.py            # history, resumable
-    python scripts/measure_forecast_gap.py        # ERA5 vs archived forecasts
-    python scripts/run_eda.py                     # offline validation and EDA
-    python scripts/ingest_live.py --dry-run       # current readings, no storage
-    python scripts/refresh_history.py --dry-run   # compare recent ERA5 and CAMS
-    $env:RUN_LIVE_TESTS = "1"; python -m unittest tests.test_live_data_sources
 
-Python 3.13, standard library only so far. On this Windows machine, HTTPS to
-some hosts needs `$env:CA_BUNDLE_FILE` set to Git's
+Python 3.13. On this Windows machine, HTTPS to some hosts needs
+`$env:CA_BUNDLE_FILE` set to Git's
 `C:\Program Files\Git\usr\ssl\certs\ca-bundle.crt`.
-
-## Layout
-
-- `src/config.py`: settings and redaction. `src/{data,forecasting,agents}/`
-- `scripts/`, `tests/`, `docs/DATA_FEASIBILITY.md` (source facts and limits)
-- `data/raw`, `data/processed`, `models/`
 
 ## Rules
 
@@ -52,4 +45,5 @@ some hosts needs `$env:CA_BUNDLE_FILE` set to Git's
 - `gfs_seamless` is a candidate weather input, not the only one; choose per
   metric on chronological validation.
 - Offline tests use mocks; live tests stay in `tests/test_live_data_sources.py`.
-- Do not commit or push unless asked.
+- Do not commit or push unless asked. A push to `main` changes what the
+  scheduled workflows run.

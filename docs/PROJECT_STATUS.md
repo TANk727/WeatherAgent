@@ -1,6 +1,29 @@
 # Project status
 
-Updated 26 December 2026. Submission deadline: 5 January 2027.
+Updated 26 December 2026, 14:25 UTC. Submission deadline: 5 January 2027.
+
+## RESUME HERE
+
+**Next task: SARIMAX** (Phase 5C), not started.
+
+- Use the existing 2025 folds (`src/data/splits.py`), eligibility masks
+  (`dataset.py`) and baselines; compare on identical rows with
+  `RANDOM_FOREST.md`. No selection on 2026.
+- Only values published by the issue time: ERA5 is 6 days late, so recent
+  observed weather is not available as a lag.
+- `statsmodels` is not in the requirements files: ask before installing.
+
+**Deployment:** `origin/main` = `f1d52fb` (26 December). Live ingestion
+succeeded on it at 14:17 UTC. Live timeout 30 minutes, daily 45.
+
+**Check first (not yet seen on the new code):**
+
+- First daily feature upload, expected with the run around 21:17 UTC on
+  26 December, once 24 hours are pending. If uploads stall, catch up before
+  1 January (7-day lookback; `FEATURE_ENGINEERING.md`).
+- Daily history refresh at 03:43 UTC.
+
+**Blockers:** none. SARIMAX needs approval to install and train.
 
 | Phase | State |
 |---|---|
@@ -10,16 +33,16 @@ Updated 26 December 2026. Submission deadline: 5 January 2027.
 | 3A. Hopsworks connection and schemas | Done |
 | 3B. Hopsworks write verification | Done |
 | 3C. Full historical ingestion | Done |
-| 3D. Automated ingestion | Running on GitHub, with an hourly guard; scheduled runs are often late or skipped |
-| 4A. Feature engineering | Done, committed locally (`FEATURE_ENGINEERING.md`) |
-| 4B. Engineered features in Hopsworks | History uploaded and verified; committed locally, not pushed |
-| 5A. Seasonal naive and persistence baselines | Done locally (`BASELINES.md`); feature subsets selected |
-| 5B. Random Forest | Trained and validated locally (`RANDOM_FOREST.md`); not committed or registered |
+| 3D. Automated ingestion | Running, with an hourly guard; GitHub's own schedule is often late or skipped |
+| 4A. Feature engineering | Done (`FEATURE_ENGINEERING.md`) |
+| 4B. Engineered features in Hopsworks | History verified; daily batch upload deployed, first one pending |
+| 5A. Seasonal naive and persistence baselines | Done (`BASELINES.md`); feature subsets selected |
+| 5B. Random Forest | Trained and validated locally (`RANDOM_FOREST.md`); models not registered |
 | Other models, agents, dashboard | Not started |
 
 ## Remote resources
 
-Five offline Hudi feature groups, version 1, each with an SDK-created
+Offline Hudi feature groups, version 1, each with an SDK-created
 materialization job. Reference groups:
 
 | Group | Rows | UTC range | Table size |
@@ -28,15 +51,17 @@ materialization job. Reference groups:
 | `air_quality_reference_hourly` (CAMS) | 26,112 | 2024-01-01 00:00 to 2026-12-23 23:00 | 1.3 MB |
 
 `live_modelled_conditions` holds current modelled readings (9 test rows from
-local runs and workflow runs; 29 rows on 26 December 2026). Nothing else was created by this project.
+local runs and workflow runs; 29 rows on 26 December 2026).
+`engineered_issue_features` and `engineered_horizon_features` hold features to
+25 December 21:00 UTC.
 
 ## Open items
 
-- Phase 4B onwards is not pushed, so GitHub does not yet upload features. Daily
-  batching and bounded job retries are written and tested offline only.
-- A Hudi job failure on `live_modelled_conditions` (26 December) succeeded on
-  rerun; watch for it.
-- External hourly trigger (`CRON_JOB_SETUP.md`) is not configured.
+- `live_modelled_conditions` jobs have failed 3 of 27 times (Hudi metadata
+  error). Reruns are automatic but have not met a real failure yet.
+- Hourly `workflow_dispatch` runs at :17 show an external trigger is active;
+  `CRON_JOB_SETUP.md` and `AUTOMATION_SETUP.md` may not say so.
+- A manual run beside a scheduled one could overlap.
 - Retrying only missing providers has been tested offline only.
 - Features use forecasts and delayed CAMS; no observed weather history.
 - CAMS `available_at` is an estimate (hour + 24 h); publication is unverified.
