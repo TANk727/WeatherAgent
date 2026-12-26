@@ -1,6 +1,7 @@
 # Production champions and local inference (Phase 6A)
 
-Local only: nothing is registered, uploaded or scheduled.
+Runs locally; nothing is scheduled. The bundle is also in the Model Registry
+(`MODEL_REGISTRY.md`).
 
     python scripts/refit_champions.py --fetch   # snapshot history, then refit
     python scripts/forecast_now.py              # forecast the current hour
@@ -71,5 +72,5 @@ either yet.
 
 ## Not done
 
-Model registry, scheduled inference, monitoring, SARIMAX in the bundle (its
-files are kept for later registry and challenger work).
+Scheduled inference and monitoring. SARIMAX is not in the bundle; it is
+registered separately as a challenger.

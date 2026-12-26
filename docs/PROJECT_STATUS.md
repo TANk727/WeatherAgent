@@ -4,13 +4,12 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 ## RESUME HERE
 
-**Next: Phase 6B, Hopsworks Model Registry**, not started. It writes to
-Hopsworks, so agree its scope before any upload. Use
-`src/feature_store/connection.py`.
+**Next:** not yet agreed (scheduled inference, monitoring, agents and dashboard
+are not started). Phase 6B needs no more work.
 
-**Done:** phases 1 to 6A. The refitted champion bundle is local:
-`models/production/20261226T1900Z` (`INFERENCE.md`); it has no holdout score.
-SARIMAX files are kept for later challenger evaluation.
+**Done:** phases 1 to 6B. The champion bundle `20261226T1900Z` (no holdout
+score) and, separately, the SARIMAX challengers are version 1 in the Model
+Registry (`MODEL_REGISTRY.md`).
 
 **Champions** (frozen; 2026 pooled, `RETROSPECTIVE_EVALUATION.md`):
 
@@ -55,13 +54,13 @@ ingestion code are unchanged since `f1d52fb`. Live timeout 30 minutes, daily 45.
 | 4A. Feature engineering | Done (`FEATURE_ENGINEERING.md`) |
 | 4B. Engineered features in Hopsworks | History verified; daily batch upload deployed, first one pending |
 | 5A. Seasonal naive and persistence baselines | Done (`BASELINES.md`); feature subsets selected |
-| 5B. Random Forest | Trained and validated locally (`RANDOM_FOREST.md`); models not registered |
-| 5C. SARIMAX | Trained and validated locally (`SARIMAX.md`); models not registered |
-| 5D. LSTM | Trained and validated locally (`LSTM.md`); models not registered |
+| 5B. Random Forest | Trained and validated locally (`RANDOM_FOREST.md`); registered only if champion |
+| 5C. SARIMAX | Trained and validated locally (`SARIMAX.md`); registered as challengers |
+| 5D. LSTM | Trained and validated locally (`LSTM.md`); registered only if champion |
 | 5E. Model comparison | Done on 2025 folds (`MODEL_COMPARISON.md`) |
 | 5F. 2026 retrospective evaluation | Done (`RETROSPECTIVE_EVALUATION.md`) |
 | 6A. Champion refit and local inference | Done locally (`INFERENCE.md`) |
-| 6B. Hopsworks Model Registry | Next, not started |
+| 6B. Hopsworks Model Registry | Done and verified (`MODEL_REGISTRY.md`) |
 | Scheduled inference, monitoring, agents, dashboard | Not started |
 
 ## Remote resources

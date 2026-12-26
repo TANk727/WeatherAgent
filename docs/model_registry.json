@@ -1,0 +1,38 @@
+{
+  "karachi_weather_champions": {
+    "version": 1,
+    "fingerprint": "ba44dcadad8aba09",
+    "files": {
+      "manifest.json": "3ee2e1cc2d090333e3082c29c3d8d43745d9dba8d179945b1a07fde0501e4438",
+      "temperature_c.joblib": "967e03aef8b97169ac3496c8e0702455fed0ee09a847fed71a3c9c42551775b8",
+      "rain_occurrence.joblib": "dbccced04c0c39216295071b72756a7f2c09c2498a93fb86d591f5c70dc32998",
+      "uv_index.joblib": "5cd6ef05ec52c8d163ab77289bcc648f39c5e9cae2c0184a50e6e17612a21faa",
+      "relative_humidity_pct.pt": "f65933bbfbae8be9a519ad955573f893bc68ef9bf80eb011a830020a75337f0c",
+      "relative_humidity_pct.json": "de52a336518d4fe46a71a166d1c91631f013db6ca1135bb63f8ca1b2119ccb16",
+      "precipitation_mm.pt": "40302f524d0ff1857e08c4e540553115345756701837c84a0f7ae47a15a0d9b8",
+      "precipitation_mm.json": "9c7965ef90eb21f969bc7000a1c6c49e6a08b4dc53b18acd93ad148a035a7cf3",
+      "wind_speed_ms.pt": "d57f0e1d175bcd64a88a7f4e561fadc075d75267fd60d3fbc11db3269a8124f6",
+      "wind_speed_ms.json": "1c7d8ce53c162f7b5639a3f5532e45695bfa5b67c4444c7c9dde30595ef89447",
+      "wind_u_ms.pt": "8cab6b11ff348dbbee8eed9f7037aa376d8274f437921c125b2ddeb3655e938c",
+      "wind_u_ms.json": "c2b261dbcdcedb406c8d97439e65d0a12cee4ec3c1058b8484bedf30e2db73e2",
+      "wind_v_ms.pt": "7581af43c179eddd78fe66388e78a2e66339c1e0c8d47d26004abd3b6a8523e5",
+      "wind_v_ms.json": "7d484fdbd2ee42460b96b218aeb29ebbad3c39893a40037ffca5e47e81c00d6f",
+      "us_aqi.pt": "9ca2edcd25a3592b03bb7eaacf9999186c06f07cb000d70576fb11d8f44c0a4b",
+      "us_aqi.json": "a7c038cda4f5ce714e9a0165647569c590451368a286eeb9d6356dd257d8c3d2"
+    }
+  },
+  "karachi_sarimax_challengers": {
+    "version": 1,
+    "fingerprint": "9abd6baa486a4ab2",
+    "files": {
+      "temperature_c.json": "824fb0046072944f5f3a5833ca2cc470000c0c7c25646ff369beec758140915a",
+      "relative_humidity_pct.json": "b07d6eec276efa1b68b2971b6d5b6ebacd0159d42e7f5ff7d06a1045be728793",
+      "precipitation_mm.json": "384195ba655e12f649a1564034f5493b2474292e7c9abc8d89bb8bc2ad4f1439",
+      "wind_speed_ms.json": "566a1cf84f894760645fac69295b02f030b09d6d7b52355b0bbf1bbcfba6d310",
+      "wind_u_ms.json": "8b4198701d7ac99cab0fda85f82f68ca17f73056865f12df8d8367d37371488d",
+      "wind_v_ms.json": "fd069096902d7cc78923bbbbfc5a586d8255b989530f2ed7216db4f81d99af6d",
+      "us_aqi.json": "344cd44f23a6cd26b751f0fb64d632d285a7178fa19102765309cc7aa75ddd50",
+      "uv_index.json": "2811247f3bc08228d2c0fc2b19c13a1361c40e705eeb59f061015ac2a3bac0cc"
+    }
+  }
+}
