@@ -12,10 +12,13 @@ committed locally.
 
 **Model comparison (Phase 5E)** is committed (`MODEL_COMPARISON.md`).
 
-**2026 retrospective evaluation (Phase 5F)** is done, not committed
+**2026 retrospective evaluation (Phase 5F)** is committed
 (`RETROSPECTIVE_EVALUATION.md`). Champions are frozen: Random Forest for
 temperature, rain probability and UV; LSTM for the rest. Rainfall amount failed
-(no better than all zeros). Do not tune on 2026. Champions are not yet refitted.
+(no better than all zeros). Do not tune on 2026.
+
+**Phase 6A** (champion refit, local inference) is committed
+(`INFERENCE.md`). Not yet: registry, scheduled inference, monitoring.
 No next task is approved.
 
 **Deployment:** `origin/main` = `f1d52fb` (26 December). Live ingestion
@@ -47,6 +50,7 @@ succeeded on it at 14:17 UTC. Live timeout 30 minutes, daily 45.
 | 5D. LSTM | Trained and validated locally (`LSTM.md`); models not registered |
 | 5E. Model comparison | Done on 2025 folds (`MODEL_COMPARISON.md`) |
 | 5F. 2026 retrospective evaluation | Done (`RETROSPECTIVE_EVALUATION.md`) |
+| 6A. Champion refit and local inference | Done locally (`INFERENCE.md`) |
 | Other models, agents, dashboard | Not started |
 
 ## Remote resources
