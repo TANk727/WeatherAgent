@@ -14,7 +14,8 @@ Updated 26 December 2026. Submission deadline: 5 January 2027.
 | 4A. Feature engineering | Done, committed locally (`FEATURE_ENGINEERING.md`) |
 | 4B. Engineered features in Hopsworks | History uploaded and verified; committed locally, not pushed |
 | 5A. Seasonal naive and persistence baselines | Done locally (`BASELINES.md`); feature subsets selected |
-| Model training, agents, dashboard | Not started |
+| 5B. Random Forest | Trained and validated locally (`RANDOM_FOREST.md`); not committed or registered |
+| Other models, agents, dashboard | Not started |
 
 ## Remote resources
 
@@ -31,9 +32,8 @@ local runs and workflow runs; 29 rows on 26 December 2026). Nothing else was cre
 
 ## Open items
 
-- Phase 4B is not pushed, so GitHub does not yet generate features. Batch the
-  uploads daily first (storage growth, `FEATURE_ENGINEERING.md`).
-- Bounded retry of failed materialization jobs is not implemented.
+- Phase 4B onwards is not pushed, so GitHub does not yet upload features. Daily
+  batching and bounded job retries are written and tested offline only.
 - A Hudi job failure on `live_modelled_conditions` (26 December) succeeded on
   rerun; watch for it.
 - External hourly trigger (`CRON_JOB_SETUP.md`) is not configured.

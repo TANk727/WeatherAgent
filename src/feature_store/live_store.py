@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from src.feature_store import ingestion as ing
+from src.feature_store import jobs
 from src.feature_store import weather_reference as wr
 from src.feature_store.schemas import deduplicate
 from src.data.live import CITY, GROUP, MAX_AGE
@@ -116,6 +117,7 @@ def completed(store, now: datetime, sleep: Callable = time.sleep) -> set[str]:
 
 def write(store, feature_class, rows: list[dict], sleep: Callable = time.sleep) -> dict:
     group, existed = wr.get_or_create_group(store, feature_class, GROUP, DESCRIPTION, DESCRIPTIONS)
+    jobs.recover(group, existed, sleep)
     # Only rows as old as the oldest one being written can share a key with it.
     since = min(row["event_time"] for row in rows)
     stored = ing.read_remote(group, existed, sleep, since=since)
@@ -126,7 +128,7 @@ def write(store, feature_class, rows: list[dict], sleep: Callable = time.sleep) 
     if not new:
         return result
     options = {k: dict(v) for k, v in wr.WRITE_OPTIONS.items()}
-    group.insert(to_frame(new), operation="upsert", wait=True, write_options=options)
+    jobs.insert(group, to_frame(new), options, sleep)
     after = ing.read_remote(group, True, sleep, since=since)
     result.update(rows_in_window=len(after), problems=differences(new, after))
     return result

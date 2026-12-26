@@ -82,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.update:
             since = pd.Timestamp(args.since, tz="UTC") if args.since else None
             say(engineered.update(store, Feature, settings.city_lat, settings.city_lon,
-                                  since=since))
+                                  since=since, min_hours=1))
             return 0
         if args.verify:
             return verify(store, frames)

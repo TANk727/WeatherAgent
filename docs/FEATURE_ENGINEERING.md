@@ -136,15 +136,29 @@ History: T from 2024-01-01 00:00 to 2026-12-17 23:00, then caught up from live
 APIs. A stored key is never rewritten, so later provider revisions are not
 applied. Catch-up rows use values as served when built (`ingested_at`).
 
-### Hourly step
+### Daily batch upload
 
 `scripts/ingest_live.py` calls `engineered.update` after storing live rows, and
-also when the hour is already ingested. It builds the hours missing in the last
-48, skips any whose newest inputs have not arrived, and verifies what it writes.
-A failure is a warning, never a failed run. It costs two more Open-Meteo requests
-and two more materialization jobs per new hour (about 4.5 minutes in total in one
-local run). **It takes effect on GitHub only after this change is pushed to
-`main`.** Older gaps: `ingest_features.py --update --since 2026-12-18T00`.
+also when the hour is already ingested. Raw ingestion stays hourly. Features are
+uploaded only when **24 or more hours** are missing, in one batch holding every
+hourly issue time and all 24 horizons (one commit and one job per table a day
+instead of 24). The batch looks back 168 hours, so skipped or failed runs heal.
+A failure is a warning, never a failed ingestion run.
+
+Nothing is kept on the runner between runs. Each hour is **rebuilt** from the
+Open-Meteo Previous Runs and Air Quality archives, using only what was published
+by that hour's issue time. Stored features lag by up to about a day; inference
+must build its own features (`build_features.py --live`).
+
+**Limitation.** Reconstruction depends on the provider archive. On 26 December,
+597 issue hours and their 14,328 horizon rows (481,182 values) rebuilt bit for
+bit from the live APIs, but the compared downloads were at most about a day
+apart, and Open-Meteo does not promise that archived values never change.
+Stored rows are never rewritten, and `ingested_at` records when each was built.
+
+Manual catch-up (uploads at once):
+`ingest_features.py --update --since 2026-12-18T00`. The daily batch **takes
+effect on GitHub only after a push to `main`**.
 
 ### Quotas
 
@@ -178,29 +192,21 @@ removed by Hudi's cleaner; its retention here was **not** read (the properties
 file could not be downloaded), so the steady size is unknown. Without cleaning,
 hourly inserts would add about 575 MB a day.
 
-**Recommendation (not implemented), before the hourly step is pushed:**
+**Done:** uploads are now daily (above). If growth still matters, version 2
+groups partitioned by month would limit each rewrite to one month; that needs a
+re-upload and approval.
 
-1. Keep building features every hour for inference, in memory.
-2. Upload them in one batch a day: in `engineered.update`, write only when 24 or
-   more hours are missing. The 48 h catch-up already covers skipped runs. One
-   commit a day instead of 24, with no workflow change. Stored features then lag
-   by up to a day.
-3. If growth still matters, create version 2 groups partitioned by month, so a
-   commit rewrites one month. This needs a re-upload and approval.
+## Transient Hudi job failures
 
-## Transient Hudi job failures (reviewed, not implemented)
+Seen once: a materialization job failed inside Hudi's metadata table and one
+rerun stored the queued rows. `src/feature_store/jobs.py` now handles this for
+live and engineered writes:
 
-Seen once: the job failed inside Hudi's metadata table and one rerun stored the
-queued rows. Today `ingest_live.py` exits 1, and a later run would send the same
-rows again (same keys, so no duplicates, but `available_at` of live rows could be
-replaced by the later fetch time).
+- A failed job after an insert is rerun, never re-inserted: at most 2 reruns,
+  after 60 and 180 s. The caller then reads back and compares.
+- Before reading, a job left failed by an earlier run is rerun, so its queued
+  rows are not sent a second time.
+- If it still fails, the write fails. For live rows that hour is not stored until
+  the job is fixed, so read the Hopsworks job log.
 
-Recommended:
-
-1. On a failed materialization job, do not insert again.
-2. Wait for running executions, then rerun that job: at most 2 retries, after 60
-   and 180 s, within a total budget below the 15 minute workflow timeout.
-3. Read back by key. Succeed only if every row is there; otherwise exit 1.
-
-A rerun resumes from the queued messages, so it is idempotent. A failure that
-repeats is not transient and needs the Hopsworks job log.
+Tested offline only; it has not met a real failure since it was written.

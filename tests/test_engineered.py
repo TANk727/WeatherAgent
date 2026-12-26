@@ -164,9 +164,21 @@ class EngineeredTests(unittest.TestCase):
 
     def test_update_fills_missing_hours_once(self):
         self.put(self.frames(start=460, hours=1))
-        self.assertIn("47 issue rows, 1128 horizon rows", self.update())
+        self.assertIn("167 issue rows, 4008 horizon rows", self.update())
         self.assertIn("up to date", self.update())
-        self.assertEqual((self.loads, len(self.table(0)), len(self.table(1))), (1, 48, 1152))
+        self.assertEqual((self.loads, len(self.table(0)), len(self.table(1))), (1, 168, 4032))
+
+    def test_uploads_wait_for_a_full_day_and_keep_every_hour(self):
+        start = 500 - engineered.LOOKBACK_HOURS + 1
+        self.put(self.frames(start=start, hours=engineered.LOOKBACK_HOURS - 23))
+        self.assertIn("23 hours pending", self.update())
+        self.assertEqual(self.loads, 0)
+        self.now += pd.Timedelta(hours=1)
+        self.assertIn("24 issue rows, 576 horizon rows", self.update())
+        stored = self.table(1).groupby("event_time")["horizon_h"].nunique()
+        self.assertTrue((stored == 24).all())
+        hours = pd.DatetimeIndex(sorted(self.table(0)["event_time"]))
+        self.assertTrue((hours[1:] - hours[:-1] == pd.Timedelta(hours=1)).all())
 
     def test_update_equals_the_history_build(self):
         self.put(self.frames(start=460, hours=1))
@@ -187,7 +199,7 @@ class EngineeredTests(unittest.TestCase):
         self.put((issue, horizon.iloc[:5]))
         hours = engineered.missing_hours(self.store, index()[500], index()[500], lambda _: None)
         self.assertEqual(list(hours), [index()[500]])
-        self.update(since=index()[500])
+        self.update(since=index()[500], min_hours=1)
         self.assertEqual((len(self.table(0)), len(self.table(1))), (1, 24))
 
 

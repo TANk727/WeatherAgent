@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 
 from src.feature_store import ingestion as ing
+from src.feature_store import jobs
 from src.feature_store import weather_reference as wr
 from src.feature_store.schemas import COMMON, FeatureGroup
 from src.forecasting import features, live_inputs
@@ -27,7 +28,11 @@ from src.forecasting import features, live_inputs
 CITY = wr.CITY
 FEATURE_SET = "gfs_seamless_v1"  # change it when a feature changes meaning
 SOURCE = "open-meteo gfs_seamless previous runs and cams_global"
-LOOKBACK_HOURS = 48  # hours the incremental run will catch up
+# Each commit rewrites a data file and keeps the old one, so upload once a day.
+BATCH_HOURS = 24
+# Missing hours are rebuilt from the Open-Meteo archives, so a gap of up to a
+# week (skipped or failed runs) heals by itself.
+LOOKBACK_HOURS = 168
 # One query over the whole horizon table exceeds the query service's deadline.
 CHUNK = pd.Timedelta(days=60)
 
@@ -158,6 +163,7 @@ def write(store, feature_class, spec: FeatureGroup, frame: pd.DataFrame,
         store, feature_class, spec, spec.covers, _descriptions(spec))
     since, until = frame["event_time"].min(), frame["event_time"].max()
     keys = _keys(spec)
+    jobs.recover(group, existed, sleep)
     stored = read(group, spec, existed, since, until, keys, sleep)
     known = pd.MultiIndex.from_frame(stored[keys]) if len(stored) else None
     new = frame if known is None else frame[~pd.MultiIndex.from_frame(frame[keys]).isin(known)]
@@ -165,7 +171,7 @@ def write(store, feature_class, spec: FeatureGroup, frame: pd.DataFrame,
               "already_stored": len(frame) - len(new), "problems": []}
     if len(new):
         options = {k: dict(v) for k, v in wr.WRITE_OPTIONS.items()}
-        group.insert(new, operation="upsert", wait=True, write_options=options)
+        jobs.insert(group, new, options, sleep)
         after = read(group, spec, True, since, until, None, sleep)
         result["problems"] = differences(new.reset_index(drop=True), after, spec)
     return result
@@ -207,8 +213,13 @@ def usable_hours(issue: pd.DataFrame, horizon: pd.DataFrame) -> pd.DatetimeIndex
 
 def update(store, feature_class, lat: float, lon: float, now: datetime | None = None,
            since: pd.Timestamp | None = None, load: Callable = live_inputs.load_live,
-           sleep: Callable = time.sleep) -> str:
-    """Build and store the hours missing up to the current one. Returns a summary."""
+           sleep: Callable = time.sleep, min_hours: int = BATCH_HOURS) -> str:
+    """Build and store the hours missing up to the current one. Returns a summary.
+
+    Nothing is uploaded until `min_hours` hours are missing. Nothing is kept on
+    the machine in between: the batch is rebuilt from the provider archives,
+    each hour using only what was published by its own issue time.
+    """
     now = pd.Timestamp(now or datetime.now(timezone.utc))
     until = now.floor("h")
     since = since if since is not None else until - features.HOUR * (LOOKBACK_HOURS - 1)
@@ -217,6 +228,8 @@ def update(store, feature_class, lat: float, lon: float, now: datetime | None = 
         return "engineered groups not created; run scripts/ingest_features.py"
     if not len(hours):
         return f"engineered features up to date to {until:%Y-%m-%d %H}:00 UTC"
+    if len(hours) < min_hours:
+        return f"engineered features: {len(hours)} hours pending, uploaded at {min_hours}"
     past = live_inputs.PAST_DAYS + (until - hours.min()).days + 1
     weather, air = load(lat, lon, past_days=past)
     issue = features.issue_features(weather, air, hours)
