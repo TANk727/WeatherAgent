@@ -220,4 +220,8 @@ live, engineered and daily history-refresh writes:
 - If it still fails, the write fails. For live rows that hour is not stored until
   the job is fixed, so read the Hopsworks job log.
 
-Tested offline only; it has not met a real failure since it was written.
+It met its first real failure on 27 December 2026 (live run, 01:17 UTC) and
+wrongly reported a recovery: it took the highest execution id as the latest job,
+but ids are not in time order. It now uses the submission time, and a successful
+job counts as a recovery only if the sent rows are stored. The corrected version
+is tested offline only.

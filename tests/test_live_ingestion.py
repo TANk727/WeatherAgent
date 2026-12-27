@@ -139,7 +139,9 @@ class FakeGroup:
     def _store(self, rows):
         for row in rows:
             self.table[tuple(row[k] for k in dict.fromkeys((*self.primary_key, "event_time")))] = dict(row)
-        self.jobs.append(SimpleNamespace(state="FINISHED", final_status="SUCCEEDED"))
+        self.jobs.append(SimpleNamespace(
+            state="FINISHED", final_status="SUCCEEDED",
+            submission_time="2026-12-27T00:00:00.000Z"))
 
     def insert(self, frame, operation, wait, write_options):
         assert write_options["kafka_producer_config"]["ssl.endpoint.identification.algorithm"] == "https"

@@ -61,7 +61,9 @@ class FakeGroup:
             self.inserted.append(len(rows))
             for row in rows:
                 self.table[(row["city"], row["event_time"])] = row
-            self.jobs.append(SimpleNamespace(state="FINISHED", final_status="SUCCEEDED"))
+            self.jobs.append(SimpleNamespace(
+                state="FINISHED", final_status="SUCCEEDED",
+                submission_time="2026-12-27T00:00:00.000Z"))
         if failing:
             raise TimeoutError("lost connection")
 

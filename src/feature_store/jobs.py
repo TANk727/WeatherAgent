@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import time
+from datetime import datetime
 from typing import Callable
 
 from src.feature_store import ingestion as ing
@@ -39,8 +40,15 @@ def _last_status(group) -> str | None:
     runs = ing.executions(group)
     if not runs:
         return None
-    # Execution ids increase; the listing order is not documented.
-    return max(runs, key=lambda run: getattr(run, "id", 0)).final_status
+    return max(runs, key=_submitted).final_status
+
+
+def _submitted(run) -> datetime:
+    """Execution ids are not in time order, so only the submission time counts.
+
+    A missing or unreadable time raises: guessing could hide a failed job.
+    """
+    return datetime.fromisoformat(run.submission_time)
 
 
 def _all_stored(group, present: Callable | None) -> bool:
@@ -64,11 +72,12 @@ def rerun(group, sleep: Callable = time.sleep, present: Callable | None = None) 
                f"rerun {attempt} of {total} in {delay} s")
         sleep(delay)
         ing.wait_for_jobs(group, sleep)  # never start beside a running execution
-        if _last_status(group) == "SUCCEEDED":
-            report(f"{group.name}: recovered, another execution succeeded")
-            return
         if _all_stored(group, present):
             report(f"{group.name}: recovered, every key is already stored")
+            return
+        # With keys to check, a successful job alone is not proof.
+        if present is None and _last_status(group) == "SUCCEEDED":
+            report(f"{group.name}: recovered, another execution succeeded")
             return
         try:
             status = group.materialization_job.run(await_termination=True).final_status

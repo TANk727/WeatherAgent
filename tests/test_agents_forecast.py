@@ -55,7 +55,8 @@ class FakeGroup:
 
     def __init__(self, keep=None):
         self.rows, self.inserts, self.keep = [], 0, keep
-        job = type("Run", (), {"state": "FINISHED", "final_status": "SUCCEEDED", "id": 1})()
+        job = type("Run", (), {"state": "FINISHED", "final_status": "SUCCEEDED",
+                                  "submission_time": "2026-12-27T00:00:00.000Z"})()
         self.materialization_job = type("Job", (), {"get_executions": lambda s: [job]})()
 
     def insert(self, frame, operation, wait, write_options):

@@ -66,7 +66,9 @@ class Group:
         joined = frame if self.table is None else pd.concat([self.table, frame])
         keys = engineered._keys(self.spec)
         self.table = joined.drop_duplicates(keys, keep="last").reset_index(drop=True)
-        self.jobs.append(SimpleNamespace(state="FINISHED", final_status="SUCCEEDED"))
+        self.jobs.append(SimpleNamespace(
+            state="FINISHED", final_status="SUCCEEDED",
+            submission_time="2026-12-27T00:00:00.000Z"))
 
     def get_feature(self, name):
         return Column(name)

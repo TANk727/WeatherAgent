@@ -23,6 +23,13 @@ class JobExecutionException(Exception):
     pass
 
 
+def execution(order, status, number=None):
+    """`order` sets the submission time; `number` is the unrelated id."""
+    return SimpleNamespace(id=order if number is None else number, state="FINISHED",
+                           final_status=status,
+                           submission_time=f"2026-12-27T{order:02}:00:00.000Z")
+
+
 class Group:
     """`outcomes`: the status of each job run, in order."""
 
@@ -30,14 +37,13 @@ class Group:
 
     def __init__(self, *outcomes, history=()):
         self.outcomes, self.inserts, self.reruns = list(outcomes), 0, 0
-        self.runs = [SimpleNamespace(id=i, state="FINISHED", final_status=s)
-                     for i, s in enumerate(history)]
+        self.runs = [execution(i, s) for i, s in enumerate(history)]
         self.materialization_job = SimpleNamespace(
             get_executions=lambda: list(reversed(self.runs)), run=self.run)
 
     def _next(self):
         status = self.outcomes.pop(0)
-        self.runs.append(SimpleNamespace(id=len(self.runs), state="FINISHED", final_status=status))
+        self.runs.append(execution(len(self.runs), status))
         if status != "SUCCEEDED":
             raise JobExecutionException("job failed")
         return self.runs[-1]
@@ -99,6 +105,31 @@ class JobTests(unittest.TestCase):
         self.assertIn("recovered on rerun 1", out.getvalue())
         self.assertNotIn("SECRET", out.getvalue())
 
+    def test_latest_job_is_chosen_by_time_not_by_id(self):
+        # As seen on 27 December 2026: the newest job had the lower id.
+        broken = Group("SUCCEEDED")
+        broken.runs = [execution(1, "SUCCEEDED", 354531), execution(2, "FAILED", 354082)]
+        jobs.recover(broken, True, self.slept.append)
+        self.assertEqual(broken.reruns, 1)
+        healthy = Group()
+        healthy.runs = [execution(1, "FAILED", 354531), execution(2, "SUCCEEDED", 354082)]
+        jobs.recover(healthy, True, self.slept.append)
+        self.assertEqual(healthy.reruns, 0)
+
+    def test_success_without_the_rows_is_not_a_recovery(self):
+        group = Group("FAILED", "SUCCEEDED")
+        original = group.insert
+
+        def insert(*args, **options):
+            try:
+                original(*args, **options)
+            finally:  # another run's job finished later, without these rows
+                group.runs.append(execution(len(group.runs), "SUCCEEDED"))
+
+        group.insert = insert
+        jobs.insert(group, "rows", {}, self.slept.append, present=lambda: False)
+        self.assertEqual(group.reruns, 1)
+
     def test_killed_jobs_are_recovered(self):
         group = Group("SUCCEEDED", history=("KILLED",))
         jobs.recover(group, True, self.slept.append)
@@ -123,8 +154,7 @@ class LiveRecoveryTests(unittest.TestCase):
         def materialize():
             status = "FAILED" if self.fail else "SUCCEEDED"
             self.fail = max(0, self.fail - 1)
-            group.jobs.append(SimpleNamespace(
-                id=len(group.jobs), state="FINISHED", final_status=status))
+            group.jobs.append(execution(len(group.jobs), status))
             if status == "FAILED":
                 raise JobExecutionException("HoodieUpsertException")
             for rows in self.queue:
