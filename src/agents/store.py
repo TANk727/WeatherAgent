@@ -24,9 +24,6 @@ _SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS ledger (
     {", ".join(LEDGER_COLUMNS)}, synced INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (forecast_id));
-CREATE TABLE IF NOT EXISTS scores (
-    forecast_id PRIMARY KEY, metric, horizon_h, target_time, predicted, actual, error,
-    actual_source, scored_at);
 CREATE TABLE IF NOT EXISTS alerts (key PRIMARY KEY, record);
 CREATE TABLE IF NOT EXISTS reports (report_id PRIMARY KEY, created_at, record);
 CREATE TABLE IF NOT EXISTS events (
@@ -89,15 +86,13 @@ class Store:
 
     # -- scores -------------------------------------------------------------
     def add_scores(self, rows: list[dict]) -> int:
-        with self.db:
-            return sum(self.db.execute(
-                "INSERT OR IGNORE INTO scores VALUES (:forecast_id, :metric, :horizon_h, "
-                ":target_time, :predicted, :actual, :error, :actual_source, :scored_at)",
-                row).rowcount for row in rows)
+        """A forecast is scored once: a second score for its id is ignored."""
+        return self.add_records("forecast_scores", rows, "forecast_id")
 
     def scores(self, since: str = "") -> list[dict]:
-        return [dict(r) for r in self.db.execute(
-            "SELECT * FROM scores WHERE target_time >= ? ORDER BY target_time", (since,))]
+        return [json.loads(r["record"]) for r in self.db.execute(
+            "SELECT record FROM records WHERE kind = 'forecast_scores' AND event_time >= ? "
+            "ORDER BY event_time", (since,))]
 
     # -- alerts, reports, events, drift --------------------------------------
     def alerts(self) -> dict[str, dict]:

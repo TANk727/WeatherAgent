@@ -1,27 +1,38 @@
-name: Forecast
+name: Hourly agents
 
-# Disabled until reviewed. There is no schedule, and nothing is written unless
-# the repository variable SCHEDULED_FORECASTS is "enabled" and dry_run is false.
-# To schedule it later, add:   schedule: [{cron: "37 * * * *"}]
+# Runs all four agents after every successful Live ingestion, whoever started
+# that (cron-job.org or GitHub's schedule), so it needs no timer of its own.
+# Off unless the repository variable SCHEDULED_FORECASTS is "enabled". By hand,
+# the default is a dry run that writes nothing. Notifications are never sent.
+# See docs/AGENTS.md for switching it on, off and repairing it.
 on:
+  workflow_run:
+    workflows: ["Live ingestion"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Forecast only; write nothing"
+        description: "Run the agents; write nothing"
         type: boolean
         default: true
 
 permissions:
   contents: read
 
+# One run at a time. A repeated trigger waits, then finds the hour complete.
 concurrency:
-  group: hopsworks-forecast
+  group: hopsworks-agents
   cancel-in-progress: false
 
 jobs:
-  forecast:
+  agents:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.SCHEDULED_FORECASTS == 'enabled' &&
+      github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,13 +53,38 @@ jobs:
         run: >-
           python -m pip install --only-binary=:all:
           -r requirements-cloud-train.txt -r requirements-agents.txt -c constraints.txt
-      - name: Forecast
+      # The last verified champion, used if the model registry is unreachable.
+      # Its files are checked against their hashes before use.
+      - name: Champion cache
+        uses: actions/cache@v6
+        with:
+          path: models/champion_cache
+          key: champion-${{ hashFiles('docs/model_registry.json') }}
+      # Rows an earlier run could not upload. A cache is only a second chance:
+      # without it the run continues from what Hopsworks holds.
+      - name: Fetch unsent rows
+        uses: actions/cache/restore@v6
+        with:
+          path: agent-outbox.json
+          key: agent-outbox-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: agent-outbox-
+      - name: Run the agents
+        id: agents
         run: |
           args=()
-          if [ "$ENABLED" = "enabled" ] && [ "$DRY_RUN" != "true" ]; then args+=(--remote); fi
-          python scripts/run_forecast.py "${args[@]}"
+          if [ "$ENABLED" = "enabled" ] && [ "$DRY_RUN" != "true" ]; then
+            args+=(--remote --outbox agent-outbox.json)
+            echo "stored=true" >> "$GITHUB_OUTPUT"
+          fi
+          python scripts/run_agents.py "${args[@]}"
         env:
           ENABLED: ${{ vars.SCHEDULED_FORECASTS }}
           DRY_RUN: ${{ inputs.dry_run }}
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
           HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
+      - name: Keep unsent rows
+        if: always() && steps.agents.outputs.stored == 'true' && hashFiles('agent-outbox.json') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: agent-outbox.json
+          key: agent-outbox-${{ github.run_id }}-${{ github.run_attempt }}

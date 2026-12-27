@@ -4,12 +4,17 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 ## RESUME HERE
 
-**Next:** agent state and the drift log work in Hopsworks; the LLM call log is
-built but unused (`AGENTS.md`). Then, from `REQUIREMENTS.md`: hourly agent
-schedule (check free-tier job limits first); LLM with call logging;
-drift starting a training run; SHAP; dashboard; report. Check the first cloud
-training run. Earliest live comparison: AQI and UV 5 January 2027, weather 10
-January (PKT).
+**Next:** the hourly agent run is built on branch `feat/hourly-agents`, not
+pushed. After approval: push, dry run on GitHub, set `SCHEDULED_FORECASTS`
+(`AGENTS.md`, "Hourly run"). It would create the `forecast_scores` group when the
+first labels arrive. Then, from `REQUIREMENTS.md`: LLM with call logging; drift
+starting a training run; SHAP; dashboard; report. Earliest live comparison: AQI
+and UV 5 January 2027, weather 10 January (PKT).
+
+**First cloud training** (27 December, 10:45-11:10 UTC): succeeded in 25 minutes,
+24 of them training. The registry is unchanged (promotion off). Its scores are in
+the run's `training-report` file, which needs a GitHub sign-in to download and
+has not been read yet.
 
 **Done:** phases 1 to 6B. The champion bundle `20261226T1900Z` (no holdout
 score) and, separately, the SARIMAX challengers are version 1 in the Model
@@ -33,18 +38,14 @@ experimental and unsuitable for warnings.
 **Deployment:** the agents (`AGENTS.md`) were pushed 27 December. Live runs on
 the earlier `36c8515` succeeded (26 December 23:17 and 27 December 00:17 UTC).
 
-**Pending verification** (as of 27 December 01:00 UTC):
+**Pending verification** (as of 27 December 14:00 UTC):
 
 - Checked 27 December 00:45 UTC (read only): engineered features to 26
   December 21:00, no gaps in the last four days, 24 horizons each, last jobs
   succeeded; ERA5 to 20 December, CAMS to 24.
-- Daily history refresh due 03:43 UTC on 27 December (can start hours late).
-  Daily training runs after it: the first run on GitHub and first real Linux
-  install. It was not dispatched by hand: no `gh`, browser not signed in.
 - `forecast_ledger` (version 1, offline) holds 192 forecasts issued 27
   December 02:00 UTC, uploaded by hand and verified. No schedule adds more.
-- The Forecast workflow and the Groq wording have never run for real.
-- Agent packages have Linux wheels (index metadata only).
+- The hourly agent workflow and the Groq wording have never run for real.
 - The frozen-file check hashes exact bytes: a fresh Windows checkout would
   probably fail it through line-ending conversion.
 

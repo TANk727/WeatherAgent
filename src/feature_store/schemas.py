@@ -115,6 +115,15 @@ GROUPS = (
          "action": "string", "model_version": "int"},
         "Drift check results per day and every change of status, with the action",
     ),
+    FeatureGroup(
+        "forecast_scores", 1, ("forecast_id",),
+        {"forecast_id": "string", "city": "string", "model_name": "string",
+         "model_version": "int", "model_family": "string", "metric": "string",
+         "horizon_h": "int", "issue_time": "timestamp", "target_time": "timestamp",
+         "predicted": "double", "actual": "double", "error": "double",
+         "baseline": "double", "baseline_error": "double", "experimental": "boolean"},
+        "Scored forecasts; actual values are modelled references (ERA5, CAMS)",
+    ),
 )
 BY_NAME = {group.name: group for group in GROUPS}
 

@@ -8,6 +8,7 @@ data. Experimental outputs (rainfall) can never be used by a rule.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -21,6 +22,7 @@ RULES = Path(__file__).resolve().parent.parent.parent / "config" / "alert_rules.
 USABLE = ("ok", "degraded", "uncertain_low_wind")
 DERIVED = {"heat_index_f": ("temperature_c", "relative_humidity_pct")}
 HOUR = pd.Timedelta(hours=1)
+LOCAL = "Asia/Karachi"
 
 
 def load_rules(path: Path = RULES) -> dict:
@@ -112,6 +114,15 @@ def evaluate(forecast: dict | None, rules: dict, now) -> dict:
             "all_clear": not stale and not gaps and not hazards}
 
 
+def delivery_id(hazard: dict, kind: str, previous: str) -> str:
+    """The same for every repeat of one message, so a real notifier can refuse a
+    second copy. Built on the message before it: a run repeated from the same
+    stored state gives the same id, a later alert gives another."""
+    day = pd.Timestamp(hazard["start"]).tz_convert(LOCAL).date().isoformat()
+    text = "|".join((hazard["key"], kind, hazard["severity"], day, previous))
+    return hashlib.sha256(text.encode()).hexdigest()[:24]
+
+
 def update(evaluation: dict, stored: dict[str, dict], rules: dict, now) -> tuple[dict, list[dict]]:
     """(records to save, changes to tell people about).
 
@@ -124,6 +135,7 @@ def update(evaluation: dict, stored: dict[str, dict], rules: dict, now) -> tuple
     records, changes = {}, []
 
     def tell(kind: str, record: dict) -> None:
+        record["delivery_id"] = delivery_id(record, kind, record.get("delivery_id") or "")
         changes.append({"change": kind, **record})
 
     seen = set()
@@ -134,7 +146,8 @@ def update(evaluation: dict, stored: dict[str, dict], rules: dict, now) -> tuple
         active = bool(old) and old["state"] == "active" and pd.Timestamp(old["expires_at"]) > now
         record = {**hazard, "state": "active", "updated_at": now.isoformat(),
                   "first_issued": old["first_issued"] if active else now.isoformat(),
-                  "last_notified": old["last_notified"] if active else now.isoformat()}
+                  "last_notified": old["last_notified"] if active else now.isoformat(),
+                  "delivery_id": (old or {}).get("delivery_id", "")}
         kind = None
         if not active:
             kind = "new"

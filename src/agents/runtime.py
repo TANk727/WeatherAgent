@@ -53,7 +53,7 @@ def local_actuals():
     return _actuals(frames), "local ERA5 and CAMS files"
 
 
-def remote_actuals(store, days: int = 60):
+def remote_actuals(store, days: int = remote.LEDGER_DAYS + 2):
     """The same from the Hopsworks reference groups. Read only."""
     since = (pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=days)).to_pydatetime()
     frames = []

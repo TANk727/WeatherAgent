@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from src.agents import ledger_hopsworks, remote, report
+from src.agents import drift, ledger_hopsworks, notify, remote, report, scoring
 from src.agents.llm import Recorder
 from src.agents.store import Store
 from src.feature_store import ingestion as ing
@@ -89,15 +89,27 @@ class FreshMachineTests(unittest.TestCase):
     def setUp(self):
         self.far = Hopsworks()
 
-    def run_once(self, now=NOW, llm=None, store=None, bundle=None, **values):
+    def run_once(self, now=NOW, llm=None, store=None, bundle=None, outbox=None, actuals=None,
+                 notifier=None, resolve=None, **values):
         store = store or Store()
+        if outbox:
+            remote.import_outbox(store, outbox)
         bundle = bundle or FakeBundle({**CALM, "wind_speed_ms": 12.0, **values})
         deps = graph.Deps(
-            lambda: (bundle, ORIGIN), lambda: (None, None), store, sleep=quiet, llm=llm,
+            resolve or (lambda: (bundle, ORIGIN)), lambda: (None, None), store, sleep=quiet,
+            llm=llm, actuals=actuals, notifier=notifier or notify.DryRun(),
             restore=lambda s, moment: remote.restore(s, self.far, moment, quiet),
             sync=lambda s: ledger_hopsworks.sync(s, self.far, SimpleNamespace, quiet),
             flush=lambda s: remote.flush(s, self.far, SimpleNamespace, quiet))
-        return graph.run(deps, now), deps.notifier.messages, store
+        state = graph.run(deps, now)
+        if outbox:
+            remote.export_outbox(store, outbox)
+        return state, deps.notifier.messages, store
+
+    def outbox(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        return Path(folder.name) / "outbox.json"
 
     def test_the_next_machine_remembers_alerts_and_the_daily_report(self):
         first, sent, _ = self.run_once()
@@ -106,7 +118,8 @@ class FreshMachineTests(unittest.TestCase):
         second, sent, _ = self.run_once(NOW + HOUR)
         self.assertEqual((second["errors"], sent, second["report"]), ([], [], None))
         self.assertEqual(len(self.far.rows("forecast_ledger")), 384)
-        self.assertEqual(len(self.far.rows("agent_state")), 2)
+        # Nothing that matters changed, so no second snapshot (one Spark job).
+        self.assertEqual(len(self.far.rows("agent_state")), 1)
         latest = json.loads(self.far.rows("agent_state")[-1]["state_json"])
         self.assertEqual(latest["alerts"]["wind:general"]["first_issued"], NOW.isoformat())
         self.assertEqual(latest["report"]["trigger"], "daily")
@@ -148,7 +161,7 @@ class FreshMachineTests(unittest.TestCase):
         self.assertEqual(sent, [])  # kept the newer local state: no second escalation
         self.assertEqual(store.pending_records("agent_state"), [])
         ids = [r["state_id"] for r in self.far.rows("agent_state")]
-        self.assertEqual((len(ids), len(set(ids))), (3, 3))
+        self.assertEqual((len(ids), len(set(ids))), (2, 2))
 
     def test_one_failing_log_does_not_stop_the_others(self):
         self.run_once()
@@ -206,6 +219,191 @@ class FreshMachineTests(unittest.TestCase):
         remote.restore(fresh, self.far, NOW + HOUR, quiet)
         self.assertEqual(fresh.drift_history(), [
             {"window_end": "2027-01-09", "check": "input:us_aqi", "status": "breach"}])
+
+    # -- hourly automation ---------------------------------------------------
+    def test_a_complete_hour_is_not_run_again(self):
+        self.run_once()
+
+        def never():
+            raise AssertionError("the model must not be loaded again")
+
+        state, sent, _ = self.run_once(NOW + pd.Timedelta(minutes=30), resolve=never)
+        self.assertTrue(state["complete"])
+        self.assertEqual((sent, state["errors"], state.get("forecast")), ([], [], None))
+
+    def test_state_is_saved_again_before_a_stored_alert_would_lapse(self):
+        # Windy all the time: the alert ends 24 h ahead, one hour later every run.
+        self.run_once()
+        sent = []
+        for hour in range(1, 24):
+            sent += self.run_once(NOW + hour * HOUR)[1]
+        self.assertEqual(sent, [])
+        self.assertLess(len(self.far.rows("agent_state")), 6)  # not 24
+        self.assertEqual(len(self.far.rows("forecast_ledger")), 24 * 192)
+
+    def test_failed_state_upload_is_recovered_from_the_outbox(self):
+        self.run_once()
+        path = self.outbox()
+        self.far.groups["agent_state"].keep = 0
+        state, sent, _ = self.run_once(NOW + HOUR, outbox=path, wind_speed_ms=18.0)
+        self.assertTrue(sent)
+        self.assertIn("save", [e["agent"] for e in state["errors"]])
+        self.assertEqual(len(self.far.rows("forecast_ledger")), 384)  # the ledger still went
+        self.far.groups["agent_state"].keep = None
+        _, sent, _ = self.run_once(NOW + 2 * HOUR, outbox=path, wind_speed_ms=18.0)
+        self.assertEqual(sent, [])
+        self.assertEqual(len(self.far.rows("agent_state")), 2)
+        self.assertFalse(any(json.loads(path.read_text(encoding="utf-8")).values()))
+
+    def test_same_hour_retry_after_a_failed_state_upload(self):
+        self.run_once()
+        path = self.outbox()
+        self.far.groups["agent_state"].keep = 0
+        self.run_once(NOW + HOUR, outbox=path, wind_speed_ms=18.0)
+        self.far.groups["agent_state"].keep = None
+        state, sent, _ = self.run_once(NOW + HOUR, outbox=path, wind_speed_ms=18.0)
+        self.assertNotIn("complete", state)  # rows were waiting, so it ran
+        self.assertEqual((sent, state["errors"]), ([], []))
+        self.assertEqual(len(self.far.rows("agent_state")), 2)
+
+    def test_without_the_outbox_a_repeated_alert_has_the_same_delivery_id(self):
+        self.run_once()
+        self.far.groups["agent_state"].keep = 0
+        _, first, _ = self.run_once(NOW + HOUR, wind_speed_ms=18.0)
+        _, second, _ = self.run_once(NOW + 2 * HOUR, wind_speed_ms=18.0)
+        ids = [[m["delivery_id"] for m in sent] for sent in (first, second)]
+        self.assertTrue(ids[0])
+        self.assertEqual(*ids)
+
+    def test_an_alert_that_returns_gets_a_new_delivery_id(self):
+        ids = []
+        for hour, wind in enumerate((12.0, 3.0, 12.0)):
+            _, sent, _ = self.run_once(NOW + hour * HOUR, wind_speed_ms=wind)
+            ids += [m["delivery_id"] for m in sent]
+        self.assertEqual((len(ids), len(set(ids))), (9, 9))
+
+    def test_failed_and_partial_ledger_uploads_are_completed_by_a_retry(self):
+        for kept, use_outbox in ((0, True), (100, True), (100, False)):
+            with self.subTest(kept=kept, outbox=use_outbox):
+                self.far = Hopsworks()
+                self.run_once()
+                path = self.outbox() if use_outbox else None
+                self.far.groups["forecast_ledger"].keep = kept
+                state, _, _ = self.run_once(NOW + HOUR, outbox=path)
+                self.assertIn("save", [e["agent"] for e in state["errors"]])
+                self.far.groups["forecast_ledger"].keep = None
+                state, sent, _ = self.run_once(NOW + HOUR, outbox=path)
+                self.assertEqual((sent, state["errors"]), ([], []))
+                ids = [r["forecast_id"] for r in self.far.rows("forecast_ledger")]
+                self.assertEqual((len(ids), len(set(ids))), (384, 384))
+
+    def test_unavailable_registry_then_a_retry_in_the_same_hour(self):
+        self.run_once()
+
+        def none():
+            raise RuntimeError("registry down")
+
+        state, sent, _ = self.run_once(NOW + HOUR, resolve=none)
+        self.assertEqual((sent, state["forecast"]["status"]), ([], "unavailable"))
+        self.assertEqual(len(self.far.rows("forecast_ledger")), 192)
+        state, sent, _ = self.run_once(NOW + HOUR + pd.Timedelta(minutes=20))
+        self.assertEqual((sent, state["errors"]), ([], []))
+        self.assertEqual(len(self.far.rows("forecast_ledger")), 384)
+
+    def test_one_undelivered_message_does_not_repeat_the_others(self):
+        class OneDown(notify.DryRun):
+            def send(self, audience, *rest):
+                if audience == "general":
+                    raise ConnectionError("down")
+                super().send(audience, *rest)
+
+        state, sent, _ = self.run_once(notifier=OneDown())
+        self.assertEqual(len(sent), 2)
+        self.assertIn("notify", [e["agent"] for e in state["errors"]])
+        _, sent, _ = self.run_once(NOW + HOUR)
+        self.assertEqual([m["audience"] for m in sent], ["general"])
+
+    def test_one_daily_report_per_karachi_date(self):
+        midnight = pd.Timestamp("2027-01-10 19:00", tz="UTC")  # 00:00 PKT on the 11th
+        reports = []
+        for minutes in (-115, -55, 5, 25, 65):
+            state, _, _ = self.run_once(midnight + pd.Timedelta(minutes=minutes))
+            if made := state.get("report"):
+                reports.append((made["local_date"], made["trigger"], made["report_id"]))
+        self.assertEqual([r[:2] for r in reports],
+                         [("2027-01-10", "daily"), ("2027-01-11", "daily")])
+        # Lost state cannot produce a second identity for the same day.
+        self.far = Hopsworks()
+        state, _, _ = self.run_once(midnight + pd.Timedelta(hours=9))
+        self.assertEqual(state["report"]["report_id"], reports[1][2])
+
+    # -- live scoring ----------------------------------------------------------
+    def labels(self, until):
+        """References for every hour up to `until`, readable from then on."""
+        times = pd.date_range(NOW.floor("h") - pd.Timedelta(days=3), until, freq="h")
+        frame = pd.DataFrame(index=times)
+        for name in ("temperature_c", "relative_humidity_pct", "wind_speed_ms", "us_aqi",
+                     "wind_direction_deg", "uv_index", "precipitation_mm"):
+            frame[name] = 4.0 if name != "precipitation_mm" else 0.0
+            frame[f"{name}_available_at"] = until
+        return lambda: (frame, "test references")
+
+    def test_forecasts_are_scored_once_when_labels_arrive(self):
+        first, _, _ = self.run_once(actuals=self.labels(NOW.floor("h")))
+        self.assertEqual(first["drift"]["scored"], 0)
+        self.assertEqual(self.far.rows("forecast_scores"), [])
+        later = NOW + 12 * HOUR
+        second, _, _ = self.run_once(later, actuals=self.labels(NOW.floor("h") + 6 * HOUR))
+        self.assertEqual(second["drift"]["scored"], 6 * 8)
+        counts = second["drift"]["coverage"]["temperature_c"]
+        # 24 + 24 forecasts: 6 scored, 6 past without a label, the rest ahead.
+        self.assertEqual(counts, {"scored": 6, "pending": 6, "future": 36, "not_scorable": 0})
+        third, _, _ = self.run_once(later + HOUR, actuals=self.labels(NOW.floor("h") + 6 * HOUR))
+        self.assertEqual(third["drift"]["scored"], 0)
+        self.assertEqual(self.far.groups["forecast_scores"].inserts, 1)
+        rows = self.far.rows("forecast_scores")
+        self.assertEqual({r["model_version"] for r in rows}, {1})
+        self.assertEqual({r["metric"] for r in rows if r["experimental"]},
+                         {"rainfall_mm", "rain_probability"})
+        wind = [r for r in rows if r["metric"] == "wind_speed_ms"]
+        self.assertEqual({(r["error"], r["baseline"], r["baseline_error"]) for r in wind},
+                         {(8.0, 4.0, 0.0)})
+        self.assertTrue(all(r["event_time"] == r["target_time"] for r in rows))
+
+    def test_scoreboard_keeps_versions_and_horizons_apart(self):
+        def rows(version, error):
+            return [{"forecast_id": f"{version}{h}", "model_version": version, "horizon_h": h,
+                     "metric": "temperature_c", "experimental": False, "actual": float(h),
+                     "error": error * h, "baseline_error": 1.0} for h in range(1, 25)]
+
+        board = {(b["model_version"], b["horizons"]): b
+                 for b in scoring.scoreboard(rows(1, 1.0) + rows(2, 0.0))}
+        self.assertEqual(len(board), 10)
+        self.assertEqual(board[1, "1-6"]["mae"], 3.5)
+        self.assertEqual((board[2, "1-24"]["rmse"], board[2, "1-24"]["r2"]), (0.0, 1.0))
+        self.assertEqual(board[1, "19-24"]["baseline_mae"], 1.0)
+
+    def test_old_versions_are_scored_but_do_not_trigger_drift(self):
+        store = Store()
+        base = {"city": "karachi", "model_name": "m", "bundle_version": "b", "unit": "C",
+                "model_family": "lstm", "metric": "temperature_c", "horizon_h": 1,
+                "status": "ok", "available_at_estimated": False, "source": "t",
+                "data_type": "forecast"}
+        start = NOW.floor("h") - pd.Timedelta(days=10)
+        for i in range(200):
+            issued = (start + i * HOUR).isoformat()
+            store.add_forecasts([{**base, "forecast_id": str(i), "event_time": issued,
+                                  "model_version": 1 if i < 180 else 2, "predicted": 40.0,
+                                  "target_time": (start + (i + 1) * HOUR).isoformat(),
+                                  "available_at": issued, "ingested_at": issued}])
+        times = pd.date_range(start - pd.Timedelta(days=2), NOW, freq="h")
+        frame = pd.DataFrame({"temperature_c": 4.0, "temperature_c_available_at": times},
+                             index=times)
+        result = drift.monitor(store, None, drift.load(drift.REFERENCE),
+                               drift.load(drift.CONFIG), NOW, frame, "test")
+        self.assertEqual((result["scored"], result["model_version"]), (200, 2))
+        self.assertEqual({b["model_version"] for b in result["board"]}, {1, 2})
+        self.assertEqual(result["reasons"], [])  # 20 rows of version 2: too few to judge
 
     def test_local_file_store_survives_a_restart(self):
         with tempfile.TemporaryDirectory() as folder:

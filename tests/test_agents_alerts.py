@@ -120,7 +120,7 @@ class LifecycleTests(unittest.TestCase):
         _, _, changes = run(forecast(us_aqi=160.0))
         outbox = notify.DryRun()
         for change in changes:
-            outbox.send(*notify.message(change))
+            outbox.send(*notify.message(change), "id-1")
         self.assertTrue(outbox.messages)
         self.assertFalse(any(m["sent"] for m in outbox.messages))
 

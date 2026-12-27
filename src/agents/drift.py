@@ -17,7 +17,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from src.agents import scoring
+from src.agents.remote import common
 from src.data.forecast_gap import MIN_WIND_FOR_DIRECTION, WET_MM
+from src.forecasting.inference import EXPERIMENTAL
 
 CONFIG = Path(__file__).resolve().parent.parent.parent / "config" / "drift_config.json"
 REFERENCE = CONFIG.with_name("drift_reference.json")
@@ -130,11 +133,13 @@ def prediction_checks(ledger: list[dict], reference: dict, config: dict, now) ->
 
 
 def score(ledger: list[dict], actuals: pd.DataFrame, now, source: str) -> list[dict]:
-    """Errors of forecasts whose reference value was readable at `now`.
+    """`forecast_scores` rows for forecasts whose reference value was readable at
+    `now`, matched on the target hour and metric.
 
     `actuals` is indexed by UTC hour; each value column `x` comes with
     `x_available_at`. ERA5 is about 6 days late and CAMS about 24 h, so recent
-    forecasts stay unscored.
+    forecasts stay unscored. The baseline is the reference value 24 hours before
+    the target hour: a yardstick, as it was not published at issue time.
     """
     now = pd.Timestamp(now)
     if not ledger or actuals.empty:
@@ -145,7 +150,7 @@ def score(ledger: list[dict], actuals: pd.DataFrame, now, source: str) -> list[d
     early = made < when  # one made after its own hour is not a forecast
     speed = (actuals["wind_speed_ms"].reindex(when).to_numpy("float64")
              if "wind_speed_ms" in actuals else np.full(len(table), np.nan))
-    actual, error = np.full(len(table), np.nan), np.full(len(table), np.nan)
+    actual, error, baseline, baseline_error = np.full((4, len(table)), np.nan)
     predicted = table["predicted"].to_numpy("float64")
     for metric in table["metric"].unique():
         column = {"rainfall_mm": "precipitation_mm",
@@ -155,19 +160,25 @@ def score(ledger: list[dict], actuals: pd.DataFrame, now, source: str) -> list[d
         readable = actuals[f"{column}_available_at"].reindex(when) <= now
         use = (table["metric"] == metric).to_numpy() & early & readable.to_numpy()
         value = actuals[column].reindex(when).to_numpy("float64")
+        before = actuals[column].reindex(when - pd.Timedelta(days=1)).to_numpy("float64")
         if metric == "rain_probability":
-            value = np.where(np.isnan(value), np.nan, value >= WET_MM)
-            gap = (predicted - value) ** 2
+            value, before = (np.where(np.isnan(x), np.nan, x >= WET_MM) for x in (value, before))
         elif metric == "wind_direction_deg":
             use &= speed >= MIN_WIND_FOR_DIRECTION
-            gap = np.abs((predicted - value + 180) % 360 - 180)
-        else:
-            gap = np.abs(predicted - value)
-        actual[use], error[use] = value[use], gap[use]
+        for guess, into in ((predicted, error), (before, baseline_error)):
+            gap = np.abs(guess - value)
+            if metric == "wind_direction_deg":
+                gap = np.abs((guess - value + 180) % 360 - 180)
+            into[use] = (gap ** 2 if metric == "rain_probability" else gap)[use]
+        actual[use], baseline[use] = value[use], before[use]
     keep = np.isfinite(error)
-    out = table.loc[keep, ["forecast_id", "metric", "horizon_h", "target_time", "predicted"]]
-    return out.assign(actual=actual[keep], error=error[keep], actual_source=source,
-                      scored_at=now.isoformat()).to_dict("records")
+    out = table.loc[keep, ["forecast_id", "city", "model_name", "model_version", "model_family",
+                           "metric", "horizon_h", "target_time", "predicted"]]
+    return out.assign(
+        issue_time=table.loc[keep, "event_time"], actual=actual[keep], error=error[keep],
+        baseline=baseline[keep], baseline_error=baseline_error[keep],
+        experimental=out["metric"].isin(EXPERIMENTAL),
+        **{**common(now, source), "event_time": out["target_time"]}).to_dict("records")
 
 
 def performance_checks(scores: list[dict], config: dict, now) -> list[dict]:
@@ -210,20 +221,21 @@ def monitor(store, inputs: pd.DataFrame | None, reference: dict, config: dict, n
     now = pd.Timestamp(now)
     since = (now - pd.Timedelta(days=60)).isoformat()
     ledger = store.ledger("target_time >= ?", (since,))
-    # Only the model now in use: a new champion must not inherit old errors.
+    recorded = ledger  # every model version is scored
+    scored = {r["forecast_id"]: r for r in store.scores(since)}
+    open_rows = [r for r in recorded if r["forecast_id"] not in scored]
+    fresh = [] if actuals is None else score(open_rows, actuals, now, source)
+    scored |= {r["forecast_id"]: r for r in fresh}
+    # The checks use only the model now in use: a new champion must not inherit
+    # the errors of the old one.
     version = ledger[-1]["model_version"] if ledger else 0
     ledger = [r for r in ledger if r["model_version"] == version]
-    scored = {r["forecast_id"]: r for r in store.scores(since)}
-    open_rows = [r for r in ledger if r["forecast_id"] not in scored]
-    fresh = [] if actuals is None else score(open_rows, actuals, now, source)
     if write:
         store.add_scores(fresh)
-    current = {r["forecast_id"] for r in ledger}
-    known = {i: r for i, r in scored.items() if i in current}
-    known |= {r["forecast_id"]: r for r in fresh}
+    known = [r for r in scored.values() if r["model_version"] == version]
     checks = (input_checks(inputs, reference, config, now)
               + prediction_checks(ledger, reference, config, now)
-              + performance_checks(list(known.values()), config, now))
+              + performance_checks(known, config, now))
     window_end = now.date().isoformat()
     advice = recommend(checks, store.drift_history(), window_end)
     if write:
@@ -231,4 +243,5 @@ def monitor(store, inputs: pd.DataFrame | None, reference: dict, config: dict, n
     counts = {s: sum(c["status"] == s for c in checks)
               for s in ("ok", "breach", "insufficient_evidence")}
     return {"window_end": window_end, "counts": counts, "checks": checks,
-            "scored": len(fresh), "model_version": version, **advice}
+            "scored": len(fresh), "board": scoring.scoreboard(list(scored.values())),
+            "coverage": scoring.coverage(recorded, set(scored), actuals, now), "model_version": version, **advice}

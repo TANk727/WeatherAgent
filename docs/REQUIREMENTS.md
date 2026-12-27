@@ -11,19 +11,19 @@ December 2026. The brief takes priority over earlier suggestions in these docs.
 | Imputation with a documented strategy | Partial | Done per model (LSTM: training mean plus flags; forest: missing passed through) but not written up as one strategy |
 | Features stored hourly | Partial | Uploaded in 24 h batches to limit jobs |
 | Backfill, shifted targets | Done | |
-| Daily training from the Feature Store | Built | First cloud run pending |
+| Daily training from the Feature Store | Done | First cloud run succeeded on 27 December |
 | Three model families, daily | Partial | SARIMAX trains on Sundays only |
 | Naive baseline (value 24 h ago), scores per metric | Done | Also in every daily run since 27 December |
 | Better model replaces the current one | Built, off | `MODEL_PROMOTION` unset; see the replay in `TRAINING.md` |
-| Four agents in one LangGraph graph | Done locally | Not scheduled |
-| State saved between runs in the Feature Store | Done, by hand | Works from an empty machine; needs the hourly schedule |
-| Hourly forecast after ingestion | Missing | Workflow written, no schedule |
+| Four agents in one LangGraph graph | Done | Hourly run built, switched off |
+| State saved between runs in the Feature Store | Done, by hand | Works from an empty machine; needs the hourly run switched on |
+| Hourly forecast after ingestion | Built, off | Follows Live ingestion; needs `SCHEDULED_FORECASTS` |
 | Forecast uses stored features | Partial | Rebuilt live by the same code |
 | Alerts for all six metrics, three audiences | Partial | None for rain; humidity only through the heat index |
 | LLM for alerts and report, with fallback | Partial | Report only, off, never run for real |
 | Forecast Ledger in the Feature Store | Done | One manual upload so far |
 | Agent call log: prompt, response, latency, status | Built, not live | `agent_call_log` group not created yet; no real LLM call made |
-| Drift log in the Feature Store | Done, by hand | Needs the hourly schedule |
+| Drift log in the Feature Store | Done, by hand | Needs the hourly run switched on |
 | Data drift and model drift | Built locally | Weak thresholds; no live errors yet |
 | Drift alerts the team and starts training | Missing | Only recommends |
 | CI/CD: ingestion hourly, training daily | Done | Training on drift is accepted, never sent |

@@ -4,8 +4,10 @@
 |---|---|---|
 | `.github/workflows/live-ingestion.yml` | every hour at minute 17 | stores current modelled weather and air quality |
 | `.github/workflows/daily-history.yml` | 03:43 daily | appends new ERA5 and CAMS hours |
+| `.github/workflows/daily-training.yml` | after the history refresh | trains and scores challengers (`TRAINING.md`) |
+| `.github/workflows/forecast.yml` | after each good live ingestion, if switched on | runs the four agents (`AGENTS.md`) |
 
-Both can also be started by hand (**Run workflow**). They use a free
+All can also be started by hand (**Run workflow**). They use a free
 GitHub-hosted Ubuntu runner and Python 3.13, and need no local files.
 
 ## Steps

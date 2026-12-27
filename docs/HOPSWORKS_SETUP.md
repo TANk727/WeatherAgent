@@ -99,9 +99,31 @@ A second run uploaded nothing and started no job. See
 ## Quotas read from the project
 
 Storage and feature store quotas are unset (-1). Compute quota is 60,000,000
-seconds; the used counter still read 0 after five jobs of about 90 s, so it may
-lag or not count them. 1 of 100 Kafka topics is in use. Dollar cost and
-inactivity rules are not exposed.
+seconds; the used counter still read 0 after 80 jobs (27 December), so it does
+not count them (they run on Kubernetes) and gives no protection. 1 of 100 Kafka
+topics is in use. Dollar cost and inactivity rules are not exposed.
+
+### Use (27 December 2026)
+
+Measured: 80 jobs since 24 December, mean about 95 s of run time each. A job asks
+for a 1-core 2 GB driver and one 1-core 4 GB executor (at most two). 9 of 57
+live-ingestion jobs failed and were rerun. All tables hold about 160 MB; old file
+versions are being cleaned (`live_modelled_conditions`: 32 cleanups, 5 MB).
+
+| Jobs per day | Now | With hourly agents (estimate) |
+|---|---|---|
+| Live ingestion, with reruns | about 29 | 29 |
+| Features and history | 3-4 | 3-4 |
+| Forecast ledger | 0 | 24, plus reruns |
+| Agent state | 0 | 4-8 |
+| Drift log, scores | 0 | 2-4 |
+| LLM call log | 0 | 0 (LLM off) |
+| **Total** | **about 33** | **about 65-75** |
+
+That is about 2 hours of job time a day, 60 a month; at 2-3 cores, 0.4-0.7
+million core-seconds a month, about 1% of the stated quota if it applied. Job
+time is not known to be what Hopsworks bills. Training runs on GitHub and uses
+Hopsworks only for reads; the registry is written only on promotion (off).
 
 ## Free tier
 
@@ -130,6 +152,7 @@ Every group has `event_time`, `available_at`, `available_at_estimated`,
 | `agent_state` | state_id | run time |
 | `agent_call_log` | call_id | call time |
 | `drift_log` | drift_id | check time |
+| `forecast_scores` | forecast_id | target hour |
 
 - **Versioning:** state the version explicitly (leaving it out creates a new
   one). Bump it for any change of meaning, unit or key.

@@ -6,7 +6,10 @@ from typing import Protocol
 
 
 class Notifier(Protocol):
-    def send(self, audience: str, subject: str, body: str) -> None: ...
+    """`delivery_id` is the same when a message is repeated after a crash. A real
+    notifier must not deliver one id twice."""
+
+    def send(self, audience: str, subject: str, body: str, delivery_id: str) -> None: ...
 
 
 class DryRun:
@@ -15,9 +18,9 @@ class DryRun:
     def __init__(self):
         self.messages: list[dict] = []
 
-    def send(self, audience: str, subject: str, body: str) -> None:
+    def send(self, audience: str, subject: str, body: str, delivery_id: str) -> None:
         self.messages.append({"audience": audience, "subject": subject, "body": body,
-                              "sent": False})
+                              "delivery_id": delivery_id, "sent": False})
 
 
 def message(change: dict) -> tuple[str, str, str]:

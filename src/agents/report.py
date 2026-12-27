@@ -194,11 +194,14 @@ def build(forecast: dict | None, evaluation: dict, changes: list[dict],
     generator = "deterministic"
     if client and found["available"]:
         body, generator = polish(body, client)
-    identity = f"{found.get('issue_time', now.floor('h').isoformat())}|{reason}"
+    day = now.tz_convert(LOCAL).date().isoformat()
+    # One id per Karachi date for the daily report, so a repeat is refused.
+    identity = (f"{day}|daily" if reason == "daily" else
+                f"{found.get('issue_time', now.floor('h').isoformat())}|{reason}")
     return {
         "report_id": hashlib.sha256(identity.encode()).hexdigest()[:24],
         "created_at": now.isoformat(), "trigger": reason, "generator": generator,
-        "local_date": now.tz_convert(LOCAL).date().isoformat(), "facts": found,
+        "local_date": day, "facts": found,
         "alerts": [h["key"] for h in evaluation["hazards"]],
         "text": f"{body}\n\n{limitations}",
     }

@@ -40,6 +40,29 @@ class WorkflowTests(unittest.TestCase):
                 for local_only in (".env", "CA_BUNDLE_FILE", "data/", "C:\\"):
                     self.assertNotIn(local_only, text)
 
+    def test_agents_follow_ingestion_behind_a_switch(self):
+        import yaml
+
+        text = (ROOT / ".github" / "workflows" / "forecast.yml").read_text(encoding="utf-8")
+        data = yaml.safe_load(text)
+        triggers = data[True]
+        self.assertEqual(set(triggers), {"workflow_run", "workflow_dispatch"})  # no timer
+        ingestion = yaml.safe_load((ROOT / ".github" / "workflows" / "live-ingestion.yml")
+                                   .read_text(encoding="utf-8"))
+        self.assertEqual(triggers["workflow_run"], {
+            "workflows": [ingestion["name"]], "types": ["completed"], "branches": ["main"]})
+        self.assertIs(triggers["workflow_dispatch"]["inputs"]["dry_run"]["default"], True)
+        self.assertEqual(data["permissions"], {"contents": "read"})
+        self.assertIs(data["concurrency"]["cancel-in-progress"], False)
+        self.assertNotEqual(data["concurrency"]["group"], ingestion["concurrency"]["group"])
+        job = data["jobs"]["agents"]
+        self.assertIn("vars.SCHEDULED_FORECASTS == 'enabled'", job["if"])
+        self.assertIn("workflow_run.conclusion == 'success'", job["if"])
+        run = next(s for s in job["steps"] if s.get("id") == "agents")
+        self.assertIn('[ "$ENABLED" = "enabled" ] && [ "$DRY_RUN" != "true" ]', run["run"])
+        self.assertEqual({k for k in run["env"] if "HOPSWORKS" not in k}, {"ENABLED", "DRY_RUN"})
+        self.assertEqual(job["steps"][-1]["if"].split(" && ")[0], "always()")
+
     def test_every_push_runs_the_whole_suite_without_secrets(self):
         import yaml
 

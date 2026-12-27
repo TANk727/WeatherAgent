@@ -2,7 +2,8 @@
 
 cron-job.org only **asks** GitHub to start `live-ingestion.yml`. GitHub Actions
 still runs it, secrets stay in GitHub, and the workflow's own `17 * * * *`
-schedule stays as a backup.
+schedule stays as a backup. The hourly agents follow Live ingestion by
+themselves: do not add a cron job for them.
 
 ## 1. Create the GitHub token
 

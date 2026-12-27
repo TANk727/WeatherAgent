@@ -1,11 +1,13 @@
 """The agent graph (LangGraph): one typed state, one path, isolated failures.
 
     restore -> forecast -> ledger -> alerts -> report -> notify -> drift -> save
+         `-> end, if this hour is already complete
 
 A node that fails records the error and the graph goes on, so an outage in one
-agent still yields honest output from the others. Alert state is saved only
-after its notifications were handed over, so a crash repeats them rather than
-losing them. With `write=False` nothing is stored.
+agent still yields honest output from the others. An alert is saved only after
+its notification was handed over, so a crash repeats it (with the same delivery
+id) rather than losing it. The forecast ledger is uploaded last: a complete hour
+there marks a finished run. With `write=False` nothing is stored.
 
 If the earlier state cannot be restored it is unknown, not empty. The run still
 forecasts, but sends no alert or report and saves no state over the real one.
@@ -29,6 +31,7 @@ from src.config import redact
 class AgentState(TypedDict, total=False):
     now: str
     restored: bool
+    complete: bool  # an earlier run already did this hour
     forecast: dict  # forecast.run result
     ledger: dict
     evaluation: dict
@@ -37,6 +40,7 @@ class AgentState(TypedDict, total=False):
     report: dict | None
     messages: list
     drift: dict | None
+    saved: dict
     errors: Annotated[list, operator.add]
 
 
@@ -48,7 +52,7 @@ class Deps:
     rules: dict = field(default_factory=alerts.load_rules)
     notifier: Any = field(default_factory=notify.DryRun)
     write: bool = True
-    sync: Callable | None = None  # remote ledger; None keeps it local
+    sync: Callable | None = None  # (store): upload the ledger; None keeps it local
     secrets: tuple = ()
     restore: Callable | None = None  # (store, now): load remote state first
     flush: Callable | None = None  # (store): upload new state and log rows
@@ -90,6 +94,8 @@ def nodes(deps: Deps) -> dict[str, Callable]:
     def load_state(state):
         if deps.restore:
             deps.restore(deps.store, state["now"])
+            if deps.write and remote.hour_complete(deps.store, state["now"]):
+                return {"restored": True, "complete": True}
         return {"restored": True}
 
     def make_forecast(state):
@@ -104,10 +110,7 @@ def nodes(deps: Deps) -> dict[str, Callable]:
         rows = state.get("forecast", {}).get("rows", [])
         if not deps.write:
             return {"ledger": {"dry_run": len(rows)}}
-        summary = deps.store.add_forecasts(rows)
-        if deps.sync:  # pending rows stay local if this fails
-            summary["remote"] = deps.sync(deps.store)
-        return {"ledger": summary}
+        return {"ledger": deps.store.add_forecasts(rows)}
 
     def judge(state):
         evaluation = alerts.evaluate(state.get("forecast", {}).get("forecast"),
@@ -135,12 +138,20 @@ def nodes(deps: Deps) -> dict[str, Callable]:
         return {"report": made}
 
     def send(state):
-        messages = [notify.message(change) for change in state.get("changes", [])]
-        for message in messages:
-            deps.notifier.send(*message)
+        records, messages, failed = dict(state.get("records", {})), [], []
+        for change in state.get("changes", []):
+            message = notify.message(change)
+            try:
+                deps.notifier.send(*message, change["delivery_id"])
+                messages.append(dict(zip(("audience", "subject", "body"), message)))
+            except Exception as exc:  # keep the old record, so the next run retries
+                records.pop(change["key"])
+                failed.append(f"{change['key']}: {type(exc).__name__}")
         if deps.write:
-            deps.store.save_alerts(state.get("records", {}))
-        return {"messages": [{"audience": a, "subject": s, "body": b} for a, s, b in messages]}
+            deps.store.save_alerts(records)
+        if failed:
+            raise RuntimeError(f"{len(failed)} not delivered: {', '.join(failed)}")
+        return {"messages": messages}
 
     def watch(state):
         if not deps.monitor or not state.get("restored"):
@@ -162,9 +173,18 @@ def nodes(deps: Deps) -> dict[str, Callable]:
             return {}
         if state.get("restored") and (row := remote.snapshot(deps.store, state)):
             deps.store.add_records("agent_state", [row], "state_id")
-        if deps.flush:
-            deps.flush(deps.store)
-        return {}
+        failed, saved = [], {}
+        # The ledger goes last, and also when another upload failed.
+        for name, upload in (("logs", deps.flush), ("ledger", deps.sync)):
+            if not upload:
+                continue
+            try:
+                saved[name] = upload(deps.store)
+            except Exception as exc:
+                failed.append(f"{name}: {type(exc).__name__}: {str(exc)[:150]}")
+        if failed:  # unsent rows stay pending
+            raise RuntimeError("; ".join(failed))
+        return {"saved": saved}
 
     return {"restore": load_state, "forecast": make_forecast, "ledger": record,
             "alerts": judge, "report": write_report, "notify": send, "drift": watch,
@@ -176,7 +196,12 @@ def build(deps: Deps):
     previous = START
     for name, work in nodes(deps).items():
         graph.add_node(f"{name}_agent", node(name, work, deps))
-        graph.add_edge(previous, f"{name}_agent")
+        if previous == "restore_agent":
+            graph.add_conditional_edges(
+                previous, lambda state: "done" if state.get("complete") else "go",
+                {"done": END, "go": f"{name}_agent"})
+        else:
+            graph.add_edge(previous, f"{name}_agent")
         previous = f"{name}_agent"
     graph.add_edge(previous, END)
     return graph.compile()

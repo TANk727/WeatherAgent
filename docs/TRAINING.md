@@ -133,6 +133,6 @@ skips the registry.
 
 ## To activate
 
-1. Check the first run on GitHub (it uses the existing `HOPSWORKS_API_KEY` and
-   `HOPSWORKS_PROJECT` secrets) and read its report.
+1. The first run on GitHub succeeded on 27 December (25 minutes). Read its
+   `training-report` file (GitHub sign-in needed).
 2. When wanted, set the repository variable `MODEL_PROMOTION` to `enabled`.

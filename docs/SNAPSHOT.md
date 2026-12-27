@@ -34,8 +34,8 @@ locally; scheduled inference is disabled and there is no dashboard.
 | `evaluate_2026.py` | Frozen champions scored on 2026 (`docs/evaluation_freeze.json`) | manual |
 | `refit_champions.py` (`--fetch`) | Refit frozen champions into `models/production/` | manual |
 | `model_registry.py champions\|sarimax` (`--write`) | Register and verify in the Model Registry | manual |
-| `run_agents.py` (`--store`, `--remote`, `--offline`) | Agent graph, dry run by default | manual |
-| `run_forecast.py` (`--store`, `--remote`) | Forecast Agent and ledger | `.github/workflows/forecast.yml`, disabled |
+| `run_agents.py` (`--store`, `--remote`, `--offline`) | Agent graph, dry run by default | `.github/workflows/forecast.yml`, after ingestion, switched off |
+| `run_forecast.py` (`--store`, `--remote`) | Forecast Agent and ledger only | manual |
 | `simulate_agents.py`, `build_drift_reference.py` | Behaviour check; drift reference | manual |
 | `daily_training.py` (`--promote`) | Train, compare with champions, optionally publish | `.github/workflows/daily-training.yml`, after history refresh |
 | `forecast_now.py` (`--offline`) | Forecast with the approved champion, verified fallback | manual |
@@ -52,7 +52,7 @@ locally; scheduled inference is disabled and there is no dashboard.
 | `src/feature_store/` | `connection.py` (TLS), `schemas.py`, `ingestion.py`, `live_store.py` (hourly guard), `engineered.py`, `refresh.py`, `jobs.py` (job retries) |
 | `src/forecasting/` | `features.py`, `dataset.py` (targets, masks), `baselines.py`, `selection.py`, `forest.py`, `sarimax.py`, `lstm.py`, `inference.py`, `live_inputs.py`, `registry.py`, `champion.py` |
 | `src/training/` | `data.py` (tables from Hopsworks), `candidates.py`, `promotion.py`, `replay.py`; `config/training_config.json`, `config/promotion_rule.json` |
-| `src/agents/` | `graph.py`, `forecast.py`, `store.py`, `ledger_hopsworks.py`, `alerts.py`, `notify.py`, `report.py`, `drift.py`, `runtime.py`; `config/alert_rules.json`, `config/drift_*.json` |
+| `src/agents/` | `graph.py`, `forecast.py`, `store.py`, `ledger_hopsworks.py`, `alerts.py`, `notify.py`, `report.py`, `drift.py`, `scoring.py`, `remote.py`, `llm.py`, `runtime.py`; `config/alert_rules.json`, `config/drift_*.json` |
 | `tests/` | Offline; `test_live_data_sources.py` is the only live one |
 
 ## Local files (ignored by Git)

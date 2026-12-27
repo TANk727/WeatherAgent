@@ -1,6 +1,7 @@
 # Agents
 
-Built and pushed 27 December 2026. Not scheduled; no notification is ever sent.
+Built 27 December 2026. The hourly run is switched off; no notification is ever
+sent.
 The `forecast_ledger` group was created that day with one manual upload.
 
     python scripts/run_agents.py --offline            # dry run
@@ -30,21 +31,56 @@ resolved alert, a failure. `agent_call_log` appears with the first LLM call.
 
 | Group (offline, version 1) | One row per | Key |
 |---|---|---|
-| `agent_state` | agent run: active alerts, last report, drift breaches, errors | `state_id` |
+| `agent_state` | snapshot: active alerts, last report, drift breaches, errors | `state_id` |
 | `agent_call_log` | LLM call: prompt, response, latency, status | `call_id` |
 | `drift_log` | drift check, day and status: score, threshold, action | `drift_id` |
+| `forecast_scores` (not created yet) | scored forecast, with the baseline | `forecast_id` |
 
 - A cloud machine starts empty. `restore` loads the newest snapshot (up to 7
-  days old) and 22 days of ledger; `save` uploads new rows and reads them back.
+  days old) and 22 days of ledger and scores.
+- A snapshot is uploaded only when alerts, the report, drift or errors changed,
+  before a stored alert would lapse, or after 24 h: each upload is a Spark job.
+- The ledger is uploaded last. A full hour there (192 rows) with nothing unsent
+  means the run finished, so a repeated trigger stops after reading.
 - If the state cannot be read it is unknown, not empty: the run still forecasts
   but sends no alert or report and saves no state.
-- If a save fails on a cloud machine, that run's new state is lost and the next
-  run continues from the previous snapshot, so an alert may repeat.
 - LLM status is `ok`, `failed` or `rejected` (text not used). Text is cut at
   8,000 characters and known secrets are removed.
 - `--remote` uses its own local file, `remote_state.db`.
 - Per-node run events (latency, errors) stay local; a run's errors are in the
-  snapshot. Actual values and scores are recomputed, not stored.
+  snapshot.
+
+## Hourly run
+
+`.github/workflows/forecast.yml` ("Hourly agents") starts when **Live ingestion**
+succeeds, whoever started that. It is off until `SCHEDULED_FORECASTS` is set.
+
+A dependent workflow was chosen over a job inside Live ingestion: an agent
+failure cannot turn a good ingestion red, it has its own lock, time limit and
+retry, and ingestion keeps its small install. It needs no timer. The cost is a
+second runner, which is free for a public repository.
+
+| Situation | What happens |
+|---|---|
+| Ingestion late | the forecast is for the hour in which the agents run |
+| Ingestion failed | no agent run; the next good ingestion starts one |
+| Ingestion triggered twice | the second run waits, finds the hour complete, stops |
+| Agents failed | retried by the next trigger, **Re-run jobs**, or by hand |
+| An upload failed | its rows go to the next run in a GitHub cache (`agent-outbox`) |
+| That cache is lost too | an alert may repeat, with the same `delivery_id` |
+| Registry unreachable | the cached champion, after a hash check; else no forecast |
+| Inputs missing | affected values are `unavailable`, never guessed |
+
+**Switch on** (after the branch is on `main`): GitHub > Settings > Secrets and
+variables > Actions > Variables > New variable, `SCHEDULED_FORECASTS` =
+`enabled`. First run Actions > Hourly agents > Run workflow with `dry_run` on.
+
+**Switch off:** delete the variable. Runs then skip. Nothing else is affected.
+
+**Repair:** open the failed run and read its warnings, which name the agent.
+Then **Re-run jobs**. If a Hopsworks job keeps failing, read its log there; rows
+wait in the outbox meanwhile (GitHub drops caches unused for 7 days). To force a
+forecast by hand, run the workflow with `dry_run` off.
 
 ## Forecast Agent and ledger
 
@@ -59,12 +95,8 @@ resolved alert, a failure. `agent_call_log` appears with the first LLM call.
   marks them only after reading them back. Checked against the real group on
   27 December 02:04 UTC: 192 rows for issue hour 02:00, values equal to the
   local ones, and a replayed upload added nothing.
-- `.github/workflows/forecast.yml` has no schedule and writes only if the
-  variable `SCHEDULED_FORECASTS` is `enabled` and `dry_run` is false.
 
-The declared `forecast_ledger` schema changed: it gained city, bundle version,
-family, unit and status, and lost the columns for actual values. Actuals are
-kept in a separate local `scores` table so forecasts are never rewritten.
+Actual values are never written to the ledger: they go to `forecast_scores`.
 
 ## Alert Agent
 
@@ -112,15 +144,32 @@ Groq when used.
 
 - Calibrated PSI thresholds are high (0.25 to 3.2) because a fortnight differs
   a lot from a season anyway, so **input and prediction drift checks are weak**.
-- Error is scored only after ERA5 (6 days) or CAMS (24 h) publication.
+- Error is scored only after ERA5 (6 days) or CAMS (24 h) publication. The checks
+  use only the model version now in use.
 - Retraining is recommended for an error breach, or input drift in two
   monitored days running. Nothing is dispatched, trained or promoted.
 - With the ledger starting empty, performance checks cannot report before the
   submission deadline for weather outputs (ERA5 delay plus 144 hours).
 
+## Live scores
+
+`drift.score` matches each stored forecast to the reference value of its target
+hour and metric, once, for every model version. `scoring.py` summarises by
+version, metric and hours ahead (1-6, 7-12, 13-18, 19-24, all) on the run page.
+
+- MAE, RMSE and R2; no R2 for direction; Brier for rain probability. The
+  baseline (value 24 h earlier) is scored on the same rows. It was not published
+  at issue time, so it is a yardstick.
+- References are ERA5 and CAMS: **modelled**, not station measurements. Rainfall
+  stays marked experimental.
+- Forecasts without a published value are counted as pending, never estimated.
+- Checked read only on 27 December: 192 stored forecasts, 0 scored, 88 pending,
+  104 future. From the present label delay, those of 27 December become scorable
+  about 29 December (AQI, UV) and 3 January (weather).
+
 ## Checks
 
-290 offline tests (286 passed, 4 skipped). A 7-day hourly simulation on June
+304 offline tests (300 passed, 4 skipped). A 7-day hourly simulation on June
 2026 history: 169 runs, 32,256 ledger rows, no duplicates, 6 new alerts, 36
 reminders, 8 reports, about 1.8 s a run. It tests behaviour, not accuracy: the
 served bundle was trained on those rows. One live run: about 11 s, 414 MB peak.

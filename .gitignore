@@ -33,3 +33,4 @@ models/*
 .hw_api_key
 *.pem
 *.jks
+agent-outbox.json

@@ -1,16 +1,17 @@
 """Agent records in Hopsworks, and the state a run starts from.
 
 A cloud machine is empty at every start, so what the agents must remember lives
-in three append-only groups besides the forecast ledger:
+in append-only groups besides the forecast ledger:
 
-- `agent_state`     one snapshot per run: alerts, last report, drift breaches
-- `agent_call_log`  every LLM call: prompt, response, latency, status
-- `drift_log`       every drift check result and the action taken
+- `agent_state`      a snapshot whenever something that matters changed: alerts,
+                     last report, drift breaches, errors
+- `agent_call_log`   every LLM call: prompt, response, latency, status
+- `drift_log`        every drift check result and the action taken
+- `forecast_scores`  forecasts scored once their reference value is published
 
-`restore` loads the newest snapshot and the recent ledger into the local store
-before a run; `flush` uploads the new rows after it. A row counts as stored only
-after it was read back. Others stay pending in the local store, which a cloud
-machine loses: the next run then continues from the last stored snapshot.
+`restore` loads them before a run; `flush` uploads the new rows after it. A row
+counts as stored only after it was read back. Rows that could not be uploaded
+stay pending; the outbox file carries them to the next machine.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from pathlib import Path
 from typing import Callable
 
 import pandas as pd
@@ -27,11 +29,17 @@ from src.feature_store import engineered, jobs
 from src.feature_store import ingestion as ing
 from src.feature_store import weather_reference as wr
 from src.feature_store.schemas import BY_NAME, FeatureGroup
+from src.forecasting.inference import OUTPUTS
 
 CITY = "karachi"
-LOGS = {name: BY_NAME[name] for name in ("agent_state", "agent_call_log", "drift_log")}
+LOGS = {name: BY_NAME[name] for name in
+        ("agent_state", "agent_call_log", "drift_log", "forecast_scores")}
 KEYS = {"agent_state": "state_id", "agent_call_log": "call_id", "drift_log": "drift_id",
-        "forecast_ledger": "forecast_id"}
+        "forecast_scores": "forecast_id", "forecast_ledger": "forecast_id"}
+HOUR_ROWS = 24 * len(OUTPUTS)
+MAX_STATE_AGE = pd.Timedelta(hours=24)
+# Save again before a stored alert would lapse, even if a few runs are missed.
+EXPIRY_MARGIN = pd.Timedelta(hours=6)
 STATE_DAYS = 7  # an older snapshot holds nothing that still matters
 # Weather labels come 6 days late and performance looks at 14 scored days.
 LEDGER_DAYS = 22
@@ -117,73 +125,137 @@ def flush(store: Store, feature_store, feature_class, sleep: Callable = time.sle
 
 
 # -- state -------------------------------------------------------------------
-def snapshot(store: Store, state: dict) -> dict | None:
-    """The row that lets the next machine continue, or None if a repeated run in
-    the same hour changed nothing."""
-    now = pd.Timestamp(state["now"])
-    changes, errors = state.get("changes") or [], state.get("errors") or []
-    made = state.get("report")
-    last = store.last_record("agent_state")
-    if (last and not changes and not errors and not made
-            and pd.Timestamp(last["event_time"]).floor("h") == now.floor("h")):
-        return None
-    result = state.get("forecast") or {}
-    evaluation = state.get("evaluation") or {}
-    alerts, reports = store.alerts(), store.reports()
-    history = store.drift_history()
+def _body(store: Store, state: dict) -> dict:
+    reports, history = store.reports(), store.drift_history()
     windows = sorted({h["window_end"] for h in history})[-2:]
-    body = {
-        "alerts": alerts, "report": reports[-1] if reports else None,
+    evaluation = state.get("evaluation") or {}
+    changes = state.get("changes") or []
+    return {
+        "alerts": store.alerts(), "report": reports[-1] if reports else None,
         "drift": [{k: h[k] for k in ("window_end", "check", "status")}
                   for h in history if h["window_end"] in windows],
         "run": {"changes": [{k: c[k] for k in ("change", "key", "severity")} for c in changes],
-                "errors": errors, "gaps": evaluation.get("gaps", []),
+                "errors": state.get("errors") or [], "gaps": evaluation.get("gaps", []),
                 "stale": evaluation.get("stale", True),
                 "all_clear": evaluation.get("all_clear", False)},
     }
+
+
+def _same_alerts(old: dict, new: dict, now: pd.Timestamp) -> bool:
+    """Would the next run decide the same from either? The hour an alert ends
+    moves with every forecast; that matters only if the stored one ends earlier
+    than it should, or later than the new one."""
+    if old.keys() != new.keys():
+        return False
+    for key, b in new.items():
+        a = old[key]
+        if any(a.get(k) != b.get(k) for k in
+               ("state", "severity", "first_issued", "last_notified", "delivery_id")):
+            return False
+        if b["state"] == "active":
+            was, is_now = pd.Timestamp(a["expires_at"]), pd.Timestamp(b["expires_at"])
+            if is_now < was or (is_now > was and was < now + EXPIRY_MARGIN):
+                return False
+    return True
+
+
+def snapshot(store: Store, state: dict) -> dict | None:
+    """The row that lets the next machine continue, or None if the last one
+    still says everything that matters (each upload costs a Spark job)."""
+    now = pd.Timestamp(state["now"])
+    changes, errors = state.get("changes") or [], state.get("errors") or []
+    made = state.get("report")
+    body = _body(store, state)
+    last = store.last_record("agent_state")
+    if last and not changes and not errors and not made:
+        old = json.loads(last["state_json"])
+        if (now - pd.Timestamp(last["event_time"]) < MAX_STATE_AGE
+                and old["drift"] == body["drift"]
+                and _same_alerts(old["alerts"], body["alerts"], now)):
+            return None
+    result = state.get("forecast") or {}
     return {
         "state_id": identity(CITY, now.floor("s").isoformat()), "city": CITY,
         "forecast_status": result.get("status") or "unavailable",
-        "active_alerts": sum(a["state"] == "active" for a in alerts.values()),
+        "active_alerts": sum(a["state"] == "active" for a in body["alerts"].values()),
         "changes": len(changes), "errors": len(errors),
         "report_id": made["report_id"] if made else "", "state_json": json.dumps(body),
         **common(now, "agent graph")}
 
 
 def restore(store: Store, feature_store, now, sleep: Callable = time.sleep) -> dict:
-    """Load the newest snapshot and recent forecasts. Creates nothing. Raises if
-    a group exists but cannot be read: an unknown state is not an empty one."""
+    """Load the newest snapshot, recent forecasts and scores. Creates nothing.
+    Raises if a group exists but cannot be read: an unknown state is not an
+    empty one."""
     now = pd.Timestamp(now)
-    out = {"snapshot": None, "forecasts": 0}
-    group = engineered.existing(feature_store, LOGS["agent_state"])
-    if group is not None:
-        jobs.recover(group, True, sleep)  # a snapshot may still be queued
-        rows = read(group, now - pd.Timedelta(days=STATE_DAYS), sleep)
-        pending = store.pending_records("agent_state")
-        if rows:
-            newest = max(rows, key=lambda r: wr._utc(r["event_time"]))
-            when = wr._utc(newest["event_time"])
-            # An unsent local snapshot that is newer already holds the truth.
-            if not any(pd.Timestamp(p["event_time"]) > when for p in pending):
-                body = json.loads(newest["state_json"])
-                store.replace_alerts(body["alerts"])
-                if body["report"]:
-                    store.add_report(body["report"])
-                for window_end in {d["window_end"] for d in body["drift"]}:
-                    store.add_drift(window_end, [
-                        {"check": d["check"], "status": d["status"]}
-                        for d in body["drift"] if d["window_end"] == window_end])
-                store.add_records("agent_state", [_plain(newest)], "state_id", synced=True)
-                out["snapshot"] = when.isoformat()
-    ledger = engineered.existing(feature_store, BY_NAME["forecast_ledger"])
-    if ledger is not None:
-        jobs.recover(ledger, True, sleep)
-        rows = [_plain({k: r[k] for k in LEDGER_COLUMNS})
-                for r in read(ledger, now - pd.Timedelta(days=LEDGER_DAYS), sleep)]
-        store.add_forecasts(rows)
-        store.mark_synced([r["forecast_id"] for r in rows])
-        out["forecasts"] = len(rows)
-    return out
+    out = {"snapshot": None, "forecasts": 0, "scores": 0}
+
+    def rows_of(spec: FeatureGroup, days: int) -> list[dict]:
+        group = engineered.existing(feature_store, spec)
+        if group is None:
+            return []
+        jobs.recover(group, True, sleep)  # rows may still be queued
+        return [_plain({k: r[k] for k in spec.schema})
+                for r in read(group, now - pd.Timedelta(days=days), sleep)]
+
+    snapshots = rows_of(LOGS["agent_state"], STATE_DAYS)
+    store.add_records("agent_state", snapshots, "state_id", synced=True)
+    store.mark_records("agent_state", [r["state_id"] for r in snapshots])
+    # The newest of all, stored or not yet uploaded, holds the truth.
+    if newest := store.last_record("agent_state"):
+        body = json.loads(newest["state_json"])
+        store.replace_alerts(body["alerts"])
+        if body["report"]:
+            store.add_report(body["report"])
+        for window_end in {d["window_end"] for d in body["drift"]}:
+            store.add_drift(window_end, [
+                {"check": d["check"], "status": d["status"]}
+                for d in body["drift"] if d["window_end"] == window_end])
+        out["snapshot"] = newest["event_time"]
+    forecasts = rows_of(BY_NAME["forecast_ledger"], LEDGER_DAYS)
+    store.add_forecasts(forecasts)
+    store.mark_synced([r["forecast_id"] for r in forecasts])
+    scores = rows_of(LOGS["forecast_scores"], LEDGER_DAYS)
+    store.add_records("forecast_scores", scores, "forecast_id", synced=True)
+    store.mark_records("forecast_scores", [r["forecast_id"] for r in scores])
+    return {**out, "forecasts": len(forecasts), "scores": len(scores)}
+
+
+def hour_complete(store: Store, now) -> bool:
+    """True if this hour's run already finished: the ledger is uploaded last, so
+    a full hour there with nothing left to send means every agent has run."""
+    hour = pd.Timestamp(now).floor("h").isoformat()
+    done = len(store.ledger("event_time = ? AND synced = 1", (hour,)))
+    return done == HOUR_ROWS and not has_pending(store)
+
+
+# -- outbox: rows that could not be uploaded, for the next machine -------------
+def has_pending(store: Store) -> bool:
+    return bool(store.pending()) or any(store.pending_records(name) for name in LOGS)
+
+
+def export_outbox(store: Store, path: Path) -> int:
+    """Write unsent rows to `path`. An existing file is always rewritten, so
+    rows that were sent meanwhile are not carried on."""
+    rows = {"forecast_ledger": store.pending(),
+            **{name: store.pending_records(name) for name in LOGS}}
+    count = sum(map(len, rows.values()))
+    if count or path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_suffix(".part")  # never leave half a file
+        part.write_text(json.dumps(rows), encoding="utf-8")
+        part.replace(path)
+    return count
+
+
+def import_outbox(store: Store, path: Path) -> int:
+    if not path.exists():
+        return 0
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    store.add_forecasts(rows["forecast_ledger"])
+    for name in LOGS:
+        store.add_records(name, rows.get(name, []), KEYS[name])
+    return sum(map(len, rows.values()))
 
 
 def _plain(row: dict) -> dict:
