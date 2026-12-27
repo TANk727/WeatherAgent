@@ -68,9 +68,11 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(job["if"].count("workflow_run.event == "), 2)
         self.assertNotIn("pull_request", job["if"])
         run = next(s for s in job["steps"] if s.get("id") == "agents")
-        self.assertEqual({k: v for k, v in run["env"].items() if "HOPSWORKS" not in k}, {
+        self.assertEqual({k: v for k, v in run["env"].items() if "secrets." not in v}, {
             "ENABLED": "${{ vars.SCHEDULED_FORECASTS }}", "DRY_RUN": "${{ inputs.dry_run }}",
-            "REF": "${{ github.ref }}"})
+            "REF": "${{ github.ref }}", "LLM": "${{ vars.AGENT_LLM }}"})
+        self.assertEqual({k for k, v in run["env"].items() if "secrets." in v},
+                         {"HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT", "GROQ_API_KEY"})
         self.assertEqual(job["steps"][-1]["if"].split(" && ")[0], "always()")
 
     @unittest.skipUnless(os.name == "posix", "needs a POSIX shell")
@@ -92,7 +94,7 @@ class WorkflowTests(unittest.TestCase):
                 done = subprocess.run(
                     ["bash", "-e", "-c", 'python() { echo "ran: $*"; }\n' + script],
                     capture_output=True, text=True, check=True,
-                    env={**os.environ, "ENABLED": enabled, "DRY_RUN": dry, "REF": ref,
+                    env={**os.environ, "ENABLED": enabled, "DRY_RUN": dry, "REF": ref, "LLM": "",
                          "GITHUB_OUTPUT": str(Path(folder) / "out")})
                 self.assertIn("ran: scripts/run_agents.py", done.stdout)
                 self.assertEqual("--remote" in done.stdout, writes)

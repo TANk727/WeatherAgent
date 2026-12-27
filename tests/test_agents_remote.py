@@ -174,32 +174,52 @@ class FreshMachineTests(unittest.TestCase):
                           "city": "karachi", "forecast_status": "ok", "active_alerts": 0,
                           "changes": 0, "errors": 0, "report_id": "", "state_json": "{}"}],
                           "state_id")
-        call = Recorder(lambda body: "text", "weather_report", "m")
-        call("body")
+        call = Recorder(lambda *args: "text", ["m"])
+        call.ask("weather_report", "system", "body")
         store.add_records("agent_call_log", call.drain(), "call_id")
         with self.assertRaisesRegex(ing.IngestionError, "agent_state: 1 rows not verified"):
             remote.flush(store, self.far, SimpleNamespace, quiet)
         self.assertEqual(store.pending_records("agent_call_log"), [])
 
     def test_llm_calls_reach_the_call_log(self):
-        def down(body):
-            raise TimeoutError("key=secret-value")
+        def client(model, system, body, as_json):
+            if model == "down":
+                raise TimeoutError("key=secret-value")
+            if not as_json:
+                return "Windy: a wind alert, at advisory and warning level."
+            return json.dumps({key: f"An {a['severity']} for {a['audience']}: wind reaches 12."
+                               for key, a in json.loads(body).items()})
 
-        for client, status in ((lambda body: "Windy, with a wind alert.", "ok"), (down, "failed"),
-                               (lambda body: "It will be 99 C.", "rejected")):
-            with self.subTest(status):
-                self.far = Hopsworks()
-                llm = Recorder(client, "weather_report", "model-x", report.SYSTEM,
-                               ("secret-value",))
-                state, _, _ = self.run_once(llm=llm)
-                self.assertEqual(state["errors"], [])
-                (row,) = self.far.rows("agent_call_log")
-                self.assertEqual((row["status"], row["model"]), (status, "model-x"))
-                self.assertIn("Temperature:", row["prompt"])
-                self.assertTrue(row["prompt"].startswith(report.SYSTEM))
-                self.assertNotIn("secret-value", str(row))
-                self.assertIn("Temperature:" if status != "ok" else "Windy, with a wind alert.",
-                              state["report"]["text"])
+        llm = Recorder(client, ["down", "backup"], ("secret-value",))
+        state, sent, _ = self.run_once(llm=llm)
+        self.assertEqual(state["errors"], [])
+        self.assertEqual(state["report"]["generator"], "llm")
+        rows = self.far.rows("agent_call_log")
+        self.assertCountEqual([(r["agent"], r["model"], r["status"]) for r in rows],
+                              [("alert", "down", "failed"), ("alert", "backup", "ok"),
+                               ("weather_report", "down", "failed"),
+                               ("weather_report", "backup", "ok")])
+        self.assertNotIn("secret-value", str(rows))
+        self.assertTrue(all("wind reaches 12." in m["body"] for m in sent))
+        # The wording is part of the saved state.
+        body = json.loads(self.far.rows("agent_state")[0]["state_json"])
+        self.assertIn("wind reaches 12.", body["alerts"]["wind:general"]["text"])
+        # A quiet hour asks nothing.
+        self.run_once(NOW + HOUR, llm=llm)
+        self.assertEqual(len(self.far.rows("agent_call_log")), 4)
+
+    def test_total_llm_failure_changes_nothing_but_the_log(self):
+        def down(*args):
+            raise ConnectionError("offline")
+
+        _, plain, _ = self.run_once()
+        self.far = Hopsworks()
+        state, sent, _ = self.run_once(llm=Recorder(down, ["a", "b"]))
+        self.assertEqual([m["body"] for m in sent], [m["body"] for m in plain])
+        self.assertIn("Temperature:", state["report"]["text"])
+        self.assertEqual(state["errors"], [])
+        # Both models failed once; the report did not try them again.
+        self.assertEqual([r["status"] for r in self.far.rows("agent_call_log")], ["failed"] * 2)
 
     def test_drift_log_has_one_row_per_check_day_and_status(self):
         self.run_once()

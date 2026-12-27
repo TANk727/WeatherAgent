@@ -1,15 +1,17 @@
 """Weather Report Agent."""
 
-import io
-import json
 import unittest
 
 import pandas as pd
 
 from src.agents import alerts, report
-from src.config import Settings
+from src.agents.llm import Recorder
 from tests.test_agents_alerts import RULES, forecast
 from tests.test_agents_forecast import NOW
+
+
+def writer(text):
+    return Recorder(lambda model, system, body, as_json: text, ["m"])
 
 
 def build(result, previous=(), changes=(), now=NOW, client=None):
@@ -45,30 +47,25 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(build(forecast(tomorrow), [first], now=tomorrow)["trigger"], "daily")
 
     def test_ungrounded_rewording_is_rejected(self):
-        for bad in ("It will be 45 C.", "It is definitely safe outside."):
-            made = build(forecast(), client=lambda body, bad=bad: bad)
-            self.assertTrue(made["generator"].startswith("deterministic (LLM rejected"))
-            self.assertIn("Temperature:", made["text"])
-
-        def down(body):
-            raise TimeoutError
-
-        self.assertIn("LLM failed", build(forecast(), client=down)["generator"])
-        good = build(forecast(), client=lambda body: "A mild, quiet day in Karachi.")
-        self.assertEqual(good["generator"], "llm")
-        self.assertIn("must not be used for decisions", good["text"])
-
-    def test_groq_client_needs_configuration(self):
-        with self.assertRaises(ValueError):
-            report.groq_client(Settings(), "m")
-
-        def opener(request, timeout):
-            self.assertEqual(request.full_url.split("/")[2], "api.groq.com")
-            return io.BytesIO(json.dumps(
-                {"choices": [{"message": {"content": "ok"}}]}).encode())
-
-        client = report.groq_client(Settings(groq_api_key="k"), "m", opener)
-        self.assertEqual(client("body"), "ok")
+        dirty = forecast(us_aqi=160.0)
+        good = "Air quality alert: a warning for sensitive groups as it peaks at 160."
+        for result, text, reason in (
+                (forecast(), "It will be 45 C.", "new numbers"),
+                (forecast(), "It is definitely fine outside.", "certainty"),
+                (forecast(), "Mild. Rain is unlikely.", "experimental"),
+                (forecast(missing=["us_aqi"]), "A mild day.", "available"),
+                (dirty, "A hazy day in Karachi.", "alert")):
+            with self.subTest(text):
+                recorder = writer(text)
+                made = build(result, client=recorder)
+                self.assertTrue(made["generator"].startswith("deterministic (LLM rejected"))
+                self.assertIn(reason, made["generator"])
+                self.assertEqual(recorder.calls[-1]["status"], "rejected")
+                self.assertEqual(made["text"], made["plain_text"])
+        made = build(dirty, client=writer(good + " An advisory covers everyone else."))
+        self.assertEqual(made["generator"], "llm", made["generator"])
+        self.assertIn("must not be used for decisions", made["text"])
+        self.assertIn("Temperature:", made["plain_text"])
 
 
 if __name__ == "__main__":

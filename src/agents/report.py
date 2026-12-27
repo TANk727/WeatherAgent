@@ -3,29 +3,24 @@
 The deterministic text is the report. An LLM may optionally reword it; the
 result is used only if it adds no number, keeps within length and makes no
 claim of certainty or safety, and the limitations are appended by code either
-way. No LLM is called unless a client is passed in.
+way. The fixed text is kept as `plain_text`. No LLM is called unless a recorder
+is passed in.
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
-import os
 import re
-import urllib.request
-from typing import Callable
 
 import pandas as pd
 
-from src.agents import alerts
-from src.config import Settings
+from src.agents import alerts, llm
 
 LOCAL = "Asia/Karachi"
 COMPASS = ("north", "north-east", "east", "south-east",
            "south", "south-west", "west", "north-west")
 # Changes since the last report that justify a new one.
 SIGNIFICANT_TEMPERATURE_C = 3.0
-FORBIDDEN = re.compile(r"\b(guarantee\w*|certain(ly)?|definitely|safe|no risk)\b", re.I)
 
 
 def _local(moment: str) -> str:
@@ -134,66 +129,45 @@ def trigger(found: dict, changes: list[dict], previous: list[dict], now) -> str 
     return None
 
 
-def _numbers(text: str) -> set[str]:
-    return set(re.findall(r"\d+(?:\.\d+)?", text))
+SYSTEM = (
+    "You are a newspaper weather writer. Rewrite this Karachi forecast as a short news-style "
+    "report of one or two paragraphs in plain English. Use only the facts given and copy "
+    "numbers and times exactly as written. Mention every alert with its severity word. Say "
+    "what is not available. Call any rain figure experimental. Never say or imply that "
+    "conditions are safe or certain. No headline, lists or markup.")
 
 
-def polish(body: str, client: Callable[[str], str]) -> tuple[str, str]:
-    """(text, generator). Falls back to `body` if the rewording is not grounded."""
+def polish(body: str, evaluation: dict, recorder: llm.Recorder) -> tuple[str, str]:
+    """(text, generator). Falls back to `body` if there is no usable rewording."""
     try:
-        text = client(body).strip()
-    except Exception as exc:  # outage, quota, bad response
-        return body, f"deterministic (LLM failed: {type(exc).__name__})"
-    reasons = []
-    if not text or len(text) > 2 * len(body):
-        reasons.append("length")
-    if _numbers(text) - _numbers(body):
-        reasons.append("new numbers")
-    if FORBIDDEN.search(text):
-        reasons.append("certainty or safety claim")
-    if "Alerts:" in body and "alert" not in text.lower():
-        reasons.append("alerts dropped")
-    if reasons:
-        return body, "deterministic (LLM rejected: " + ", ".join(reasons) + ")"
+        text = recorder.ask("weather_report", SYSTEM, body)
+    except llm.Unavailable:
+        return body, "deterministic (LLM failed)"
+    keep = {h["severity"] for h in evaluation["hazards"]}
+    if evaluation["hazards"]:
+        keep |= {"alert"} | {h["hazard"].replace("_", " ") for h in evaluation["hazards"]}
+    if "not available" in body or "Could not fully check" in body:
+        keep.add("available")
+    if re.search(r"\brain", text, re.I):
+        keep.add("experimental")
+    wrong = llm.problems(text, body, tuple(sorted(keep)))
+    if wrong:
+        recorder.reject("; ".join(wrong))
+        return body, "deterministic (LLM rejected: " + ", ".join(wrong) + ")"
     return text, "llm"
 
 
-SYSTEM = ("Reword this weather report in plain English. Add no facts and no "
-          "numbers. Keep every alert. Do not reassure.")
-
-
-def groq_client(settings: Settings, model: str | None = None,
-                opener: Callable = urllib.request.urlopen) -> Callable[[str], str]:
-    """Optional. Needs GROQ_API_KEY and GROQ_MODEL; the model is not assumed."""
-    model = model or os.environ.get("GROQ_MODEL")
-    if not settings.groq_api_key or not model:
-        raise ValueError("GROQ_API_KEY and GROQ_MODEL must be set")
-
-    def call(body: str) -> str:
-        request = urllib.request.Request(
-            "https://api.groq.com/openai/v1/chat/completions",
-            data=json.dumps({"model": model, "temperature": 0.2, "messages": [
-                {"role": "system", "content": SYSTEM},
-                {"role": "user", "content": body}]}).encode(),
-            headers={"Authorization": f"Bearer {settings.groq_api_key}",
-                     "Content-Type": "application/json", "User-Agent": "agentweather"})
-        with opener(request, timeout=30) as response:
-            return json.load(response)["choices"][0]["message"]["content"]
-
-    return call
-
-
 def build(forecast: dict | None, evaluation: dict, changes: list[dict],
-          previous: list[dict], now, client: Callable | None = None) -> dict | None:
+          previous: list[dict], now, recorder: llm.Recorder | None = None) -> dict | None:
     now = pd.Timestamp(now)
     found = facts(forecast, now)
     reason = trigger(found, changes, previous, now)
     if not reason:
         return None
     body, limitations = render(found, evaluation)
-    generator = "deterministic"
-    if client and found["available"]:
-        body, generator = polish(body, client)
+    plain, generator = body, "deterministic"
+    if recorder and found["available"]:
+        body, generator = polish(body, evaluation, recorder)
     day = now.tz_convert(LOCAL).date().isoformat()
     # One id per Karachi date for the daily report, so a repeat is refused.
     identity = (f"{day}|daily" if reason == "daily" else
@@ -203,5 +177,5 @@ def build(forecast: dict | None, evaluation: dict, changes: list[dict],
         "created_at": now.isoformat(), "trigger": reason, "generator": generator,
         "local_date": day, "facts": found,
         "alerts": [h["key"] for h in evaluation["hazards"]],
-        "text": f"{body}\n\n{limitations}",
+        "text": f"{body}\n\n{limitations}", "plain_text": f"{plain}\n\n{limitations}",
     }

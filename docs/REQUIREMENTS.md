@@ -20,9 +20,9 @@ December 2026. The brief takes priority over earlier suggestions in these docs.
 | Hourly forecast after ingestion | Built, off | Follows Live ingestion; needs `SCHEDULED_FORECASTS` |
 | Forecast uses stored features | Partial | Rebuilt live by the same code |
 | Alerts for all six metrics, three audiences | Partial | None for rain; humidity only through the heat index |
-| LLM for alerts and report, with fallback | Partial | Report only, off, never run for real |
+| LLM for alerts and report, with fallback | Built, off | Alerts and report, two models then fixed text; needs a Groq key |
 | Forecast Ledger in the Feature Store | Done | One manual upload so far |
-| Agent call log: prompt, response, latency, status | Built, not live | `agent_call_log` group not created yet; no real LLM call made |
+| Agent call log: prompt, response, latency, status | Built, off | Filled by the first real call; needs a Groq key |
 | Drift log in the Feature Store | Done, by hand | Needs the hourly run switched on |
 | Data drift and model drift | Built locally | Weak thresholds; no live errors yet |
 | Drift alerts the team and starts training | Missing | Only recommends |

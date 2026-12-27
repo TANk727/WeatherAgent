@@ -127,10 +127,31 @@ One report per Karachi date, plus on a new or escalated alert, a change in
 availability, a 3 C change in the maximum, or an AQI band change. Text is built
 from the forecast only, with times in PKT.
 
-`--llm` (with `GROQ_API_KEY` and `GROQ_MODEL`) rewords it; the result is
-dropped if it adds a number, claims safety or certainty, or loses the alerts.
-It has not been run against the real service, and sends the report text to
-Groq when used.
+The fixed text is always kept as `plain_text`.
+
+## LLM wording (Groq)
+
+Off by default; never run against the real service yet. `src/agents/llm.py`,
+settings in `config/llm_config.json`. It words alerts (for each audience) and
+the report. It never decides whether there is an alert or how severe it is.
+
+- **Fallback:** `openai/gpt-oss-120b`, then `openai/gpt-oss-20b`, then the fixed
+  text. If both fail, no more calls are made in that run.
+- **Free limits** (Groq docs, 27 December): 10 requests a minute and 100 a day
+  per model. A run makes one call for all alerts and one for a report, only when
+  there is something to write. Going over the limit gives an error, not a charge.
+- **Checks:** the text is dropped if it adds a number, claims safety or
+  certainty, or loses the severity, hazard or peak value (alerts), the alerts,
+  missing data or "experimental" for rain (report). Each alert is checked on its
+  own. A right number given to the wrong thing would **not** be noticed.
+- **Log:** every call goes to `agent_call_log`: `ok`, `failed` or `rejected`.
+- **Data sent:** forecast values, alert rules and wording. Nothing personal.
+
+**Switch on:** create a free key at <https://console.groq.com/keys> without
+adding a payment method. GitHub > Settings > Secrets and variables > Actions:
+secret `GROQ_API_KEY`, then variable `AGENT_LLM` = `enabled`. Locally: put the
+key in `.env` and run `python scripts/run_agents.py --llm` (a dry run).
+**Switch off:** delete the variable.
 
 ## Drift Monitoring Agent
 
@@ -171,7 +192,7 @@ version, metric and hours ahead (1-6, 7-12, 13-18, 19-24, all) on the run page.
 
 ## Checks
 
-307 offline tests (302 passed, 5 skipped on Windows). A 7-day hourly simulation on June
+313 offline tests (308 passed, 5 skipped on Windows). A 7-day hourly simulation on June
 2026 history: 169 runs, 32,256 ledger rows, no duplicates, 6 new alerts, 36
 reminders, 8 reports, about 1.8 s a run. It tests behaviour, not accuracy: the
 served bundle was trained on those rows. One live run: about 11 s, 414 MB peak.

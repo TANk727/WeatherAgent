@@ -30,4 +30,4 @@ def message(change: dict) -> tuple[str, str, str]:
         return (change["audience"], f"Resolved: {name}",
                 f"The latest forecast no longer reaches the {name} threshold.")
     return (change["audience"], f"{change['severity'].title()}: {name} ({change['change']})",
-            f"{change['explanation']} {change['advice']}")
+            change.get("text") or f"{change['explanation']} {change['advice']}")

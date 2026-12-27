@@ -1,0 +1,6 @@
+{
+  "note": "Groq free plan, read 27 December 2026 (console.groq.com/docs/rate-limits): 10 requests a minute, 100 a day and 8,000 tokens a minute, per model. A run makes at most two calls per model. Models are tried in this order.",
+  "models": ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+  "timeout_seconds": 30,
+  "max_completion_tokens": 2500
+}

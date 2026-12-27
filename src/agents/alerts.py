@@ -147,7 +147,9 @@ def update(evaluation: dict, stored: dict[str, dict], rules: dict, now) -> tuple
         record = {**hazard, "state": "active", "updated_at": now.isoformat(),
                   "first_issued": old["first_issued"] if active else now.isoformat(),
                   "last_notified": old["last_notified"] if active else now.isoformat(),
-                  "delivery_id": (old or {}).get("delivery_id", "")}
+                  "delivery_id": (old or {}).get("delivery_id", ""),
+                  # What was last told to people: empty, or an LLM's wording.
+                  "text": old.get("text", "") if active else ""}
         kind = None
         if not active:
             kind = "new"

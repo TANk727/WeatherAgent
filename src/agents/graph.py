@@ -23,7 +23,7 @@ from typing import Annotated, Any, Callable, TypedDict
 import pandas as pd
 from langgraph.graph import END, START, StateGraph
 
-from src.agents import alerts, drift, forecast, notify, remote, report
+from src.agents import alerts, drift, forecast, llm, notify, remote, report
 from src.agents.store import Store
 from src.config import redact
 
@@ -56,7 +56,7 @@ class Deps:
     secrets: tuple = ()
     restore: Callable | None = None  # (store, now): load remote state first
     flush: Callable | None = None  # (store): upload new state and log rows
-    llm: Any = None  # an llm.Recorder; optional rewording, off by default
+    llm: llm.Recorder | None = None  # wording of alerts and reports; off by default
     monitor: bool = True
     actuals: Callable | None = None  # () -> (reference frame, source name)
     sleep: Callable = time.sleep
@@ -119,6 +119,10 @@ def nodes(deps: Deps) -> dict[str, Callable]:
             return {"evaluation": evaluation, "records": {}, "changes": []}
         records, changes = alerts.update(evaluation, deps.store.alerts(), deps.rules,
                                          state["now"])
+        written = llm.write_alerts(changes, deps.llm)
+        for change in changes:
+            if change["change"] != "resolved":  # else the old wording would stay
+                change["text"] = records[change["key"]]["text"] = written.get(change["key"], "")
         return {"evaluation": evaluation, "records": records, "changes": changes}
 
     def write_report(state):
@@ -127,12 +131,6 @@ def nodes(deps: Deps) -> dict[str, Callable]:
         made = report.build(state.get("forecast", {}).get("forecast"), state["evaluation"],
                             state.get("changes", []), deps.store.reports(), state["now"],
                             deps.llm)
-        if deps.llm:
-            if made and "LLM rejected" in made["generator"]:
-                deps.llm.reject(made["generator"])
-            calls = deps.llm.drain()
-            if deps.write:
-                deps.store.add_records("agent_call_log", calls, "call_id")
         if made and deps.write and not deps.store.add_report(made):
             made = None  # this issue hour was already reported
         return {"report": made}
@@ -171,6 +169,8 @@ def nodes(deps: Deps) -> dict[str, Callable]:
     def save(state):
         if not deps.write:
             return {}
+        if deps.llm:
+            deps.store.add_records("agent_call_log", deps.llm.drain(), "call_id")
         if state.get("restored") and (row := remote.snapshot(deps.store, state)):
             deps.store.add_records("agent_state", [row], "state_id")
         failed, saved = [], {}

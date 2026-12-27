@@ -4,11 +4,11 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 ## RESUME HERE
 
-**Next:** the hourly agent run is on `main` but switched
-off. Next: dry run on GitHub, then set `SCHEDULED_FORECASTS`
-(`AGENTS.md`, "Hourly run"). It would create the `forecast_scores` group when the
-first labels arrive. Then, from `REQUIREMENTS.md`: LLM with call logging; drift
-starting a training run; SHAP; dashboard; report. Earliest live comparison: AQI
+**Next:** the hourly agent run is on `main`; `SCHEDULED_FORECASTS` was set on 27
+December (`AGENTS.md`, "Hourly run"). It creates the `forecast_scores` group when
+the first labels arrive. LLM wording is built on `feat/llm-agents`, not pushed; it
+needs a Groq key and `AGENT_LLM`. Then, from `REQUIREMENTS.md`: drift starting a
+training run; SHAP; dashboard; report. Earliest live comparison: AQI
 and UV 5 January 2027, weather 10 January (PKT).
 
 **First cloud training** (27 December, 10:45-11:10 UTC): succeeded in 25 minutes,
