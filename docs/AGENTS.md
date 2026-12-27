@@ -199,7 +199,7 @@ version, metric and hours ahead (1-6, 7-12, 13-18, 19-24, all) on the run page.
 
 ## Checks
 
-322 offline tests (317 passed, 5 skipped on Windows). A 7-day hourly simulation on June
+332 offline tests (327 passed, 5 skipped on Windows). A 7-day hourly simulation on June
 2026 history: 169 runs, 32,256 ledger rows, no duplicates, 6 new alerts, 36
 reminders, 8 reports, about 1.8 s a run. It tests behaviour, not accuracy: the
 served bundle was trained on those rows. One live run: about 11 s, 414 MB peak.

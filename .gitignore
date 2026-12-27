@@ -34,3 +34,7 @@ models/*
 *.pem
 *.jks
 agent-outbox.json
+
+# Local dashboard secrets and editor settings
+.streamlit/secrets.toml
+.claude/

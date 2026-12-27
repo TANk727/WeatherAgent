@@ -1,0 +1,5 @@
+# The dashboard only: python -m streamlit run dashboard/app.py
+# Streamlit Community Cloud installs this file, as it sits next to app.py.
+hopsworks[python]==5.2.5
+streamlit==1.69.0
+altair==6.4.0

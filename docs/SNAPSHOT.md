@@ -14,8 +14,9 @@ State and next task are in `PROJECT_STATUS.md`. Details are in the linked docs.
     local CSVs --> build_features.py --> run_baselines.py --> train_forest.py
 
 Hopsworks holds offline Hudi groups. Training runs locally on CPU from local
-Parquet, not from Hopsworks. Inference and the agent graph (`AGENTS.md`) run
-locally; scheduled inference is disabled and there is no dashboard.
+Parquet, not from Hopsworks. The agent graph
+(`AGENTS.md`) runs hourly on GitHub Actions; the dashboard (`DASHBOARD.md`) runs
+locally.
 
 ## Entry points
 
@@ -54,6 +55,7 @@ locally; scheduled inference is disabled and there is no dashboard.
 | `src/forecasting/` | `features.py`, `dataset.py` (targets, masks), `baselines.py`, `selection.py`, `forest.py`, `sarimax.py`, `lstm.py`, `inference.py`, `live_inputs.py`, `registry.py`, `champion.py`, `explain.py` (SHAP) |
 | `src/training/` | `data.py` (tables from Hopsworks), `candidates.py`, `promotion.py`, `replay.py`; `config/training_config.json`, `config/promotion_rule.json` |
 | `src/agents/` | `graph.py`, `forecast.py`, `store.py`, `ledger_hopsworks.py`, `alerts.py`, `notify.py`, `report.py`, `drift.py`, `scoring.py`, `remote.py`, `llm.py`, `training.py`, `runtime.py`; `config/alert_rules.json`, `config/drift_*.json`, `config/llm_config.json` |
+| `dashboard/`, `src/dashboard/` | `app.py`, `views.py` (Streamlit pages); `data.py` (reads Hopsworks, writes nothing) |
 | `tests/` | Offline; `test_live_data_sources.py` is the only live one |
 
 ## Local files (ignored by Git)
@@ -74,6 +76,7 @@ locally; scheduled inference is disabled and there is no dashboard.
 |---|---|
 | Project brief, done and missing | `REQUIREMENTS.md` |
 | Agents | `AGENTS.md` |
+| Dashboard | `DASHBOARD.md` |
 | Sources and limits | `DATA_FEASIBILITY.md`, `DATA_CONTRACT.md` |
 | History, EDA, forecast gap | `HISTORICAL_DATA.md`, `EDA_REPORT.md`, `FORECAST_GAP.md` |
 | Features, batching, retries | `FEATURE_ENGINEERING.md` |

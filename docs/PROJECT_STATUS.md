@@ -9,8 +9,8 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 the first labels arrive. LLM wording and drift-started
 training are built but have never run for real; both stay off until
 `AGENT_LLM` (with a Groq key) and `DRIFT_TRAINING` are set. Then, from
-`REQUIREMENTS.md`: dashboard; report. SHAP is built on `feat/shap`
-(`EXPLANATIONS.md`). Earliest live comparison: AQI
+`REQUIREMENTS.md`: put the dashboard online; report. SHAP (`EXPLANATIONS.md`) and
+the dashboard (`DASHBOARD.md`) are built on `feat/dashboard`, not pushed. Earliest live comparison: AQI
 and UV 5 January 2027, weather 10 January (PKT).
 
 **First cloud training** (27 December, 10:45-11:10 UTC): succeeded in 25 minutes,

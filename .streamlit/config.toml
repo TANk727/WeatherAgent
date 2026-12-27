@@ -1,0 +1,22 @@
+[browser]
+gatherUsageStats = false
+
+[theme]
+headingFont = "serif"
+baseRadius = "small"
+
+[theme.light]
+primaryColor = "#257de0"
+backgroundColor = "#f9f9f9"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#191919"
+
+[theme.dark]
+primaryColor = "#338ced"
+backgroundColor = "#0b0b0b"
+secondaryBackgroundColor = "#191919"
+textColor = "#efefef"
+
+[client]
+showErrorDetails = "none"
+toolbarMode = "minimal"
