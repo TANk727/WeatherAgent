@@ -10,7 +10,7 @@ the first labels arrive. LLM wording and drift-started
 training are built but have never run for real; both stay off until
 `AGENT_LLM` (with a Groq key) and `DRIFT_TRAINING` are set. Then, from
 `REQUIREMENTS.md`: put the dashboard online; report. SHAP (`EXPLANATIONS.md`) and
-the dashboard (`DASHBOARD.md`) are built on `feat/dashboard`, not pushed. Earliest live comparison: AQI
+the dashboard (`DASHBOARD.md`) are on `main`; the dashboard runs locally only. Earliest live comparison: AQI
 and UV 5 January 2027, weather 10 January (PKT).
 
 **First cloud training** (27 December, 10:45-11:10 UTC): succeeded in 25 minutes,
