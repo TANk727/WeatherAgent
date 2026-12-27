@@ -1,6 +1,6 @@
 """The agent graph (LangGraph): one typed state, one path, isolated failures.
 
-    forecast -> ledger -> alerts -> notify
+    forecast -> ledger -> alerts -> report -> notify
 
 A node that fails records the error and the graph goes on, so an outage in one
 agent still yields honest output from the others. Alert state is saved only
@@ -18,7 +18,7 @@ from typing import Annotated, Any, Callable, TypedDict
 import pandas as pd
 from langgraph.graph import END, START, StateGraph
 
-from src.agents import alerts, forecast, notify
+from src.agents import alerts, forecast, notify, report
 from src.agents.store import Store
 from src.config import redact
 
@@ -30,6 +30,7 @@ class AgentState(TypedDict, total=False):
     evaluation: dict
     records: dict  # alert state to save
     changes: list
+    report: dict | None
     messages: list
     errors: Annotated[list, operator.add]
 
@@ -44,6 +45,7 @@ class Deps:
     write: bool = True
     sync: Callable | None = None  # remote ledger; None keeps it local
     secrets: tuple = ()
+    llm: Callable | None = None  # optional rewording; off by default
     sleep: Callable = time.sleep
 
 
@@ -94,6 +96,14 @@ def nodes(deps: Deps) -> dict[str, Callable]:
                                          state["now"])
         return {"evaluation": evaluation, "records": records, "changes": changes}
 
+    def write_report(state):
+        made = report.build(state.get("forecast", {}).get("forecast"), state["evaluation"],
+                            state.get("changes", []), deps.store.reports(), state["now"],
+                            deps.llm)
+        if made and deps.write and not deps.store.add_report(made):
+            made = None  # this issue hour was already reported
+        return {"report": made}
+
     def send(state):
         messages = [notify.message(change) for change in state.get("changes", [])]
         for message in messages:
@@ -102,7 +112,8 @@ def nodes(deps: Deps) -> dict[str, Callable]:
             deps.store.save_alerts(state.get("records", {}))
         return {"messages": [{"audience": a, "subject": s, "body": b} for a, s, b in messages]}
 
-    return {"forecast": make_forecast, "ledger": record, "alerts": judge, "notify": send}
+    return {"forecast": make_forecast, "ledger": record, "alerts": judge,
+            "report": write_report, "notify": send}
 
 
 def build(deps: Deps):

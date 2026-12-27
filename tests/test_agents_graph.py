@@ -42,8 +42,10 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(state["errors"], [])
         self.assertEqual(after["ledger"], 192)
         self.assertEqual(len(sent), 3)  # wind, three audiences
+        self.assertEqual(state["report"]["trigger"], "daily")
         state, sent, after = self.run_graph()
         self.assertEqual((state["ledger"]["inserted"], sent, after["ledger"]), (0, [], 192))
+        self.assertIsNone(state["report"])
 
     def test_provider_outage_is_reported_and_clears_nothing(self):
         self.run_graph()
