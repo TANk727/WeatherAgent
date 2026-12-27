@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "note": "Thresholds come from the cited pages (read 27 December 2026). Which severity each band gets per audience is this project's choice, not the source's. Forecast values are hourly means or values, not gusts or station readings.",
+  "audiences": ["general", "sensitive", "outdoor"],
+  "severities": ["advisory", "warning", "severe"],
+  "min_coverage": 0.9,
+  "stale_after_hours": 2,
+  "remind_after_hours": 12,
+  "hazards": {
+    "air_quality": {
+      "metric": "us_aqi",
+      "unit": "US AQI (0-500), modelled",
+      "source": "US EPA AirNow, AQI Basics: https://www.airnow.gov/aqi/aqi-basics/",
+      "bands": [
+        {"min": 101, "label": "Unhealthy for Sensitive Groups",
+         "severity": {"sensitive": "advisory", "outdoor": "advisory"}},
+        {"min": 151, "label": "Unhealthy",
+         "severity": {"general": "advisory", "sensitive": "warning", "outdoor": "warning"}},
+        {"min": 201, "label": "Very Unhealthy",
+         "severity": {"general": "warning", "sensitive": "severe", "outdoor": "severe"}},
+        {"min": 301, "label": "Hazardous",
+         "severity": {"general": "severe", "sensitive": "severe", "outdoor": "severe"}}
+      ],
+      "advice": {
+        "general": "Cut back on long or hard outdoor activity while the AQI is high.",
+        "sensitive": "Keep outdoor activity light and short; follow your health plan.",
+        "outdoor": "Move exercise or outdoor work indoors or to a cleaner hour."
+      }
+    },
+    "uv": {
+      "metric": "uv_index",
+      "unit": "UV index, modelled",
+      "source": "WHO, Ultraviolet (UV) index Q&A: https://www.who.int/news-room/questions-and-answers/item/radiation-the-ultraviolet-(uv)-index",
+      "bands": [
+        {"min": 3, "label": "protection needed",
+         "severity": {"outdoor": "advisory"}},
+        {"min": 8, "label": "avoid midday sun",
+         "severity": {"general": "advisory", "sensitive": "warning", "outdoor": "warning"}}
+      ],
+      "advice": {
+        "general": "Seek shade around midday; wear a shirt, hat and sunscreen.",
+        "sensitive": "Stay out of the midday sun; shade, clothing and sunscreen are essential.",
+        "outdoor": "Plan breaks in shade and use a shirt, hat and sunscreen."
+      }
+    },
+    "heat": {
+      "metric": "heat_index_f",
+      "unit": "NWS heat index, degrees F (shade)",
+      "source": "US National Weather Service: https://www.weather.gov/ama/heatindex",
+      "bands": [
+        {"min": 80, "label": "Caution",
+         "severity": {"sensitive": "advisory", "outdoor": "advisory"}},
+        {"min": 90, "label": "Extreme Caution",
+         "severity": {"general": "advisory", "sensitive": "warning", "outdoor": "warning"}},
+        {"min": 103, "label": "Danger",
+         "severity": {"general": "warning", "sensitive": "severe", "outdoor": "severe"}},
+        {"min": 125, "label": "Extreme Danger",
+         "severity": {"general": "severe", "sensitive": "severe", "outdoor": "severe"}}
+      ],
+      "advice": {
+        "general": "Drink water often and avoid exertion in the hottest hours.",
+        "sensitive": "Stay somewhere cool and check on others at risk.",
+        "outdoor": "Take frequent shaded breaks and drink water; direct sun feels hotter."
+      }
+    },
+    "wind": {
+      "metric": "wind_speed_ms",
+      "unit": "m/s, hourly mean",
+      "source": "Met Office Beaufort scale: https://weather.metoffice.gov.uk/guides/coast-and-sea/beaufort-scale",
+      "bands": [
+        {"min": 11, "label": "strong breeze (force 6)",
+         "severity": {"general": "advisory", "sensitive": "advisory", "outdoor": "advisory"}},
+        {"min": 17, "label": "gale (force 8)",
+         "severity": {"general": "warning", "sensitive": "warning", "outdoor": "warning"}},
+        {"min": 25, "label": "storm (force 10)",
+         "severity": {"general": "severe", "sensitive": "severe", "outdoor": "severe"}}
+      ],
+      "advice": {
+        "general": "Secure loose objects.",
+        "sensitive": "Take care outdoors in gusty conditions.",
+        "outdoor": "Postpone work at height and small-craft activity."
+      }
+    }
+  }
+}
