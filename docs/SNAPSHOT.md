@@ -37,6 +37,7 @@ locally; scheduled inference is disabled and there is no dashboard.
 | `run_agents.py` (`--store`, `--remote`, `--offline`) | Agent graph, dry run by default | `.github/workflows/forecast.yml`, after ingestion |
 | `run_forecast.py` (`--store`, `--remote`) | Forecast Agent and ledger only | manual |
 | `simulate_agents.py`, `build_drift_reference.py` | Behaviour check; drift reference | manual |
+| `explain_champions.py` (`--live`) | SHAP: overall chart and JSON, or the current forecast (`requirements-explain.txt`) | manual |
 | `daily_training.py` (`--promote`) | Train, compare with champions, optionally publish | `.github/workflows/daily-training.yml`, after history refresh |
 | `forecast_now.py` (`--offline`) | Forecast with the approved champion, verified fallback | manual |
 | `replay_promotion.py` | Replay the promotion rule on 2025 | manual |
@@ -50,7 +51,7 @@ locally; scheduled inference is disabled and there is no dashboard.
 | `src/config.py` | Settings, secret redaction |
 | `src/data/` | Providers (`live.py`, `openmeteo.py`), `validation.py`, `splits.py` (folds, test start) |
 | `src/feature_store/` | `connection.py` (TLS), `schemas.py`, `ingestion.py`, `live_store.py` (hourly guard), `engineered.py`, `refresh.py`, `jobs.py` (job retries) |
-| `src/forecasting/` | `features.py`, `dataset.py` (targets, masks), `baselines.py`, `selection.py`, `forest.py`, `sarimax.py`, `lstm.py`, `inference.py`, `live_inputs.py`, `registry.py`, `champion.py` |
+| `src/forecasting/` | `features.py`, `dataset.py` (targets, masks), `baselines.py`, `selection.py`, `forest.py`, `sarimax.py`, `lstm.py`, `inference.py`, `live_inputs.py`, `registry.py`, `champion.py`, `explain.py` (SHAP) |
 | `src/training/` | `data.py` (tables from Hopsworks), `candidates.py`, `promotion.py`, `replay.py`; `config/training_config.json`, `config/promotion_rule.json` |
 | `src/agents/` | `graph.py`, `forecast.py`, `store.py`, `ledger_hopsworks.py`, `alerts.py`, `notify.py`, `report.py`, `drift.py`, `scoring.py`, `remote.py`, `llm.py`, `training.py`, `runtime.py`; `config/alert_rules.json`, `config/drift_*.json`, `config/llm_config.json` |
 | `tests/` | Offline; `test_live_data_sources.py` is the only live one |
@@ -76,5 +77,5 @@ locally; scheduled inference is disabled and there is no dashboard.
 | Sources and limits | `DATA_FEASIBILITY.md`, `DATA_CONTRACT.md` |
 | History, EDA, forecast gap | `HISTORICAL_DATA.md`, `EDA_REPORT.md`, `FORECAST_GAP.md` |
 | Features, batching, retries | `FEATURE_ENGINEERING.md` |
-| Models | `TRAINING.md`, `MODEL_REGISTRY.md`, `INFERENCE.md`, `RETROSPECTIVE_EVALUATION.md`, `MODEL_COMPARISON.md`, `BASELINES.md`, `RANDOM_FOREST.md`, `SARIMAX.md`, `LSTM.md` |
+| Models | `TRAINING.md`, `MODEL_REGISTRY.md`, `INFERENCE.md`, `RETROSPECTIVE_EVALUATION.md`, `MODEL_COMPARISON.md`, `BASELINES.md`, `RANDOM_FOREST.md`, `SARIMAX.md`, `LSTM.md`, `EXPLANATIONS.md` |
 | Hopsworks, scheduling | `HOPSWORKS_SETUP.md`, `AUTOMATION_SETUP.md`, `CRON_JOB_SETUP.md` |

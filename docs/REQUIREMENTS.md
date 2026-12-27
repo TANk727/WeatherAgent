@@ -28,6 +28,6 @@ December 2026. The brief takes priority over earlier suggestions in these docs.
 | Drift alerts the team and starts training | Built, off | Needs `DRIFT_TRAINING`; the team alert is a run warning, no message is sent |
 | CI/CD: ingestion hourly, training daily | Done | Training on drift is accepted, never sent |
 | EDA per metric | Done | |
-| SHAP or LIME | Missing | |
+| SHAP or LIME | Done | Overall and per forecast (`EXPLANATIONS.md`); not on a dashboard yet |
 | Deployed dashboard | Missing | |
 | Final report | Missing | |

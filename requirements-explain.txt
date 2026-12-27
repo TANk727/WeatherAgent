@@ -1,0 +1,3 @@
+# SHAP explanations of the champions. Install on top of the training set.
+-r requirements-train.txt
+shap==0.54.1

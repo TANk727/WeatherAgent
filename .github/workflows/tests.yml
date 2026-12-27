@@ -30,6 +30,7 @@ jobs:
           cache-dependency-path: |
             requirements-cloud-train.txt
             requirements-agents.txt
+            requirements-explain.txt
             constraints.txt
       - name: Install CPU PyTorch
         run: >-
@@ -38,6 +39,7 @@ jobs:
       - name: Install dependencies
         run: >-
           python -m pip install --only-binary=:all:
-          -r requirements-cloud-train.txt -r requirements-agents.txt -c constraints.txt
+          -r requirements-cloud-train.txt -r requirements-agents.txt
+          -r requirements-explain.txt -c constraints.txt
       - name: Offline tests
         run: python -m unittest discover -s tests
