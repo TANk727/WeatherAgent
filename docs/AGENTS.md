@@ -1,7 +1,7 @@
 # Agents
 
-Built 27 December 2026 on branch `dev/agents`. Not pushed, not scheduled; no
-notification is ever sent and no remote ledger group exists yet.
+Built and pushed 27 December 2026. Not scheduled; no notification is ever sent
+and no remote ledger group exists yet.
 
     python scripts/run_agents.py --offline            # dry run
     python scripts/run_agents.py --offline --store    # keep local state

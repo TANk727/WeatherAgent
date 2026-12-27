@@ -4,9 +4,8 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 ## RESUME HERE
 
-**Next:** review branch `dev/agents` (agents, local commits, **not pushed**;
-`AGENTS.md`), then decide on merge and push. Then: check the first cloud
-training run, and the dashboard (not started). Keep `MODEL_PROMOTION` off.
+**Next:** check the first cloud training run, then decide where agent state
+lives and build the dashboard (not started). Keep `MODEL_PROMOTION` off.
 Earliest live comparison: AQI and UV 5 January 2027, weather 10 January (PKT).
 
 **Done:** phases 1 to 6B. The champion bundle `20261226T1900Z` (no holdout
@@ -28,8 +27,8 @@ Registry (`MODEL_REGISTRY.md`).
 Do not tune on 2026 or change the frozen files. Rainfall outputs are
 experimental and unsuitable for warnings.
 
-**Deployment:** `origin/main` = `36c8515`, pushed 26 December UTC. Live runs on
-it succeeded (26 December 23:17 and 27 December 00:17 UTC).
+**Deployment:** the agents (`AGENTS.md`) were pushed 27 December. Live runs on
+the earlier `36c8515` succeeded (26 December 23:17 and 27 December 00:17 UTC).
 
 **Pending verification** (as of 27 December 01:00 UTC):
 
@@ -67,7 +66,7 @@ it succeeded (26 December 23:17 and 27 December 00:17 UTC).
 | 6A. Champion refit and local inference | Done locally (`INFERENCE.md`) |
 | 6B. Hopsworks Model Registry | Done and verified (`MODEL_REGISTRY.md`) |
 | 6C. Daily training and promotion | Built, dry run only; not pushed, promotion off (`TRAINING.md`) |
-| 7. Agents: forecast, alerts, report, drift | Built locally, branch `dev/agents` (`AGENTS.md`) |
+| 7. Agents: forecast, alerts, report, drift | Built and pushed (`AGENTS.md`) |
 | Scheduled inference | Workflow written, disabled |
 | Dashboard, deployment | Not started |
 
