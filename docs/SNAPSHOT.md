@@ -71,6 +71,7 @@ locally; scheduled inference is disabled and there is no dashboard.
 
 | Topic | File in `docs/` |
 |---|---|
+| Project brief, done and missing | `REQUIREMENTS.md` |
 | Agents | `AGENTS.md` |
 | Sources and limits | `DATA_FEASIBILITY.md`, `DATA_CONTRACT.md` |
 | History, EDA, forecast gap | `HISTORICAL_DATA.md`, `EDA_REPORT.md`, `FORECAST_GAP.md` |

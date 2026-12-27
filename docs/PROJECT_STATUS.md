@@ -4,9 +4,11 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 ## RESUME HERE
 
-**Next:** check the first cloud training run, then decide where agent state
-lives and build the dashboard (not started). Keep `MODEL_PROMOTION` off.
-Earliest live comparison: AQI and UV 5 January 2027, weather 10 January (PKT).
+**Next:** close the gaps in `REQUIREMENTS.md`, in this order: agent state, call
+log and drift log in Hopsworks; hourly agent schedule; LLM with call logging;
+drift starting a training run; SHAP; dashboard; report. Check the first cloud
+training run. Earliest live comparison: AQI and UV 5 January 2027, weather 10
+January (PKT).
 
 **Done:** phases 1 to 6B. The champion bundle `20261226T1900Z` (no holdout
 score) and, separately, the SARIMAX challengers are version 1 in the Model
@@ -38,11 +40,16 @@ the earlier `36c8515` succeeded (26 December 23:17 and 27 December 00:17 UTC).
 - Daily history refresh due 03:43 UTC on 27 December (can start hours late).
   Daily training runs after it: the first run on GitHub and first real Linux
   install. It was not dispatched by hand: no `gh`, browser not signed in.
-- The `forecast_ledger` group, remote ledger sync, the Forecast workflow and
-  the Groq wording have never run against the real services.
+- `forecast_ledger` (version 1, offline) holds 192 forecasts issued 27
+  December 02:00 UTC, uploaded by hand and verified. No schedule adds more.
+- The Forecast workflow and the Groq wording have never run for real.
 - Agent packages have Linux wheels (index metadata only).
 - The frozen-file check hashes exact bytes: a fresh Windows checkout would
   probably fail it through line-ending conversion.
+
+The job retry fix worked on its first real case: the readings lost at 01:17 UTC
+were stored by the 02:17 run, with no duplicates. `tests.yml` runs the whole
+offline suite on every push.
 
 **Blockers:** none.
 
@@ -95,7 +102,7 @@ local runs and workflow runs; 29 rows on 26 December 2026).
 - Retrying only missing providers has been tested offline only.
 - Features use forecasts and delayed CAMS; no observed weather history.
 - CAMS `available_at` is an estimate (hour + 24 h); publication is unverified.
-- Station, forecast input, ledger, agent and drift groups are not created.
+- Station, forecast input, agent and drift groups are not created.
 - Agent state is a local file; a cloud runner would lose alert and report state.
 - AQICN data must not be uploaded without the provider's permission.
 - Compute use is not observable: the used-quota counter still reads 0.

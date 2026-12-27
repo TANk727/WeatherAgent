@@ -104,24 +104,68 @@ def window(target: str, champion_cutoff, newest_label, now, rule: Rule = RULE) -
                   f"about {missing.days} more days of labels are needed")
 
 
+def _served(target: str, predictions: dict[str, np.ndarray]) -> np.ndarray:
+    """The value a user would see: direction from u and v, limits applied."""
+    if target == "wind_direction_deg":
+        return forest.direction_from(predictions["wind_u_ms"], predictions["wind_v_ms"])
+    limits = inference.OUTPUTS.get({"precipitation_mm": "rainfall_mm"}.get(target, target))
+    return np.clip(predictions[target], *limits[2]) if limits else predictions[target]
+
+
+def _residual(frames: Frames, target: str, value: np.ndarray) -> np.ndarray:
+    """value - actual per row; the signed angle, without calm hours, for direction."""
+    gap = value - frames.targets[f"target_{target}"].to_numpy("float64")
+    if target == "wind_direction_deg":
+        gap = (gap + 180) % 360 - 180
+        speed = frames.targets["target_wind_speed_ms"].to_numpy("float64")
+        gap = np.where(speed >= inference.MIN_WIND_FOR_DIRECTION, gap, np.nan)
+    return gap
+
+
 def errors(frames: Frames, target: str, predictions: dict[str, np.ndarray],
            mask: np.ndarray) -> np.ndarray:
     """Per-row error of one model on the masked rows; NaN where not scorable."""
-    actual = frames.targets[f"target_{target}"].to_numpy("float64")
-    if target == "wind_direction_deg":
-        value = forest.direction_from(predictions["wind_u_ms"], predictions["wind_v_ms"])
-        error = np.abs((value - actual + 180) % 360 - 180)
-        calm = frames.targets["target_wind_speed_ms"].to_numpy("float64")
-        error[~(calm >= inference.MIN_WIND_FOR_DIRECTION)] = np.nan
-    elif target == "rain_occurrence":
-        error = (predictions[target] - actual) ** 2  # Brier
-    else:
-        value = predictions[target]
-        limits = inference.OUTPUTS.get(target if target != "precipitation_mm" else "rainfall_mm")
-        if limits:
-            value = np.clip(value, *limits[2])
-        error = np.abs(value - actual)
+    gap = _residual(frames, target, _served(target, predictions))
+    error = gap ** 2 if target == "rain_occurrence" else np.abs(gap)  # Brier for rain
     return np.where(mask, error, np.nan)
+
+
+def day_before(frames: Frames, target: str) -> np.ndarray:
+    """The project brief's naive baseline: the value 24 hours before each target
+    hour. ERA5 publishes days late, so this is a yardstick, not a usable forecast."""
+    column = "precipitation_mm" if target == "rain_occurrence" else target
+    before = pd.DatetimeIndex(frames.horizon["target_time"]) - pd.Timedelta(days=1)
+    value = frames.reference[column].reindex(before).to_numpy("float64")
+    if target == "rain_occurrence":
+        value = np.where(np.isnan(value), np.nan, value >= dataset.WET_MM)
+    return value
+
+
+def scores(frames: Frames, target: str, made: dict[str, dict], mask: np.ndarray) -> dict:
+    """MAE, RMSE and R2 per model and for the naive baseline, on shared rows.
+
+    Report only: it needs no champion, so it works before a comparison is
+    allowed. Each model must have been fitted before the masked rows.
+    """
+    gaps = {name: _residual(frames, target, _served(target, p)) for name, p in made.items()}
+    gaps["naive_24h"] = _residual(frames, target, day_before(frames, target))
+    keep = mask.copy()
+    for gap in gaps.values():
+        keep &= np.isfinite(gap)
+    out = {"rows": int(keep.sum()), "models": {}}
+    if not out["rows"]:
+        return out
+    actual = frames.targets.loc[keep, f"target_{target}"].to_numpy("float64")
+    spread = float(((actual - actual.mean()) ** 2).sum())
+    for name, gap in gaps.items():
+        squared = float((gap[keep] ** 2).sum())
+        # R2 has no meaning for an angle, nor when every value is the same.
+        r2 = None if target == "wind_direction_deg" or not spread else 1 - squared / spread
+        out["models"][name] = {
+            "mae": round(float(np.abs(gap[keep]).mean()), 4),
+            "rmse": round((squared / out["rows"]) ** 0.5, 4),
+            "r2": None if r2 is None else round(r2, 4)}
+    return out
 
 
 def first_eligible(target: str, champion_cutoff, rule: Rule = RULE) -> dict:

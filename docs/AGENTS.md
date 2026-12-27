@@ -1,7 +1,7 @@
 # Agents
 
-Built and pushed 27 December 2026. Not scheduled; no notification is ever sent
-and no remote ledger group exists yet.
+Built and pushed 27 December 2026. Not scheduled; no notification is ever sent.
+The `forecast_ledger` group was created that day with one manual upload.
 
     python scripts/run_agents.py --offline            # dry run
     python scripts/run_agents.py --offline --store    # keep local state
@@ -29,8 +29,9 @@ run. Local state is one SQLite file, `data/processed/agents/agent_state.db`
 - Unavailable values are not recorded; a later run in the hour can add them.
 - Inputs are model output (GFS, CAMS). Nothing here is a station measurement.
 - `--remote` copies pending rows to the `forecast_ledger` feature group and
-  marks them only after reading them back. **Tested with a stand-in group
-  only**; the real group has not been created.
+  marks them only after reading them back. Checked against the real group on
+  27 December 02:04 UTC: 192 rows for issue hour 02:00, values equal to the
+  local ones, and a replayed upload added nothing.
 - `.github/workflows/forecast.yml` has no schedule and writes only if the
   variable `SCHEDULED_FORECASTS` is `enabled` and `dry_run` is false.
 
@@ -92,7 +93,7 @@ Groq when used.
 
 ## Checks
 
-274 offline tests (270 passed, 4 skipped). A 7-day hourly simulation on June
+280 offline tests (276 passed, 4 skipped). A 7-day hourly simulation on June
 2026 history: 169 runs, 32,256 ledger rows, no duplicates, 6 new alerts, 36
 reminders, 8 reports, about 1.8 s a run. It tests behaviour, not accuracy: the
 served bundle was trained on those rows. One live run: about 11 s, 414 MB peak.

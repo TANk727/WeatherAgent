@@ -40,6 +40,17 @@ class WorkflowTests(unittest.TestCase):
                 for local_only in (".env", "CA_BUNDLE_FILE", "data/", "C:\\"):
                     self.assertNotIn(local_only, text)
 
+    def test_every_push_runs_the_whole_suite_without_secrets(self):
+        import yaml
+
+        text = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+        data = yaml.safe_load(text)
+        self.assertTrue({"push", "pull_request"} <= set(data[True]))
+        self.assertEqual(data["permissions"], {"contents": "read"})
+        self.assertEqual(data["jobs"]["test"]["steps"][-1]["run"],
+                         "python -m unittest discover -s tests")
+        self.assertNotIn("secrets.", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -100,7 +100,10 @@ def run(store, config: dict, pins: dict, now: pd.Timestamp, families: list[str],
 
         summary = {"window": [str(span.start), str(span.end)], "champion_cutoff": str(cutoff),
                    "newest_label": str(newest), "eligible": span.eligible,
-                   "candidates_trained": [f for f in families if f in made]}
+                   "candidates_trained": [f for f in families if f in made],
+                   # Challengers were fitted before the window, so these rows are
+                   # unseen by them even when the champion cannot be compared yet.
+                   "scores": promotion.scores(frames, target, made, mask)}
         if not span.eligible:
             summary["reason"] = span.reason  # no score: the labels are not unseen
         else:
@@ -197,6 +200,12 @@ def main(argv: list[str] | None = None) -> int:
         with open(path, "a", encoding="utf-8") as handle:
             handle.write(line + "\n\n" + "".join(
                 f"- {t}: {s['reason']}\n" for t, s in report["targets"].items()))
+            handle.write("\n| Target | Model | MAE | RMSE | R2 | Rows |\n|---|---|---|---|---|---|\n")
+            handle.write("".join(
+                f"| {t} | {name} | {m['mae']} | {m['rmse']} | "
+                f"{'-' if m['r2'] is None else m['r2']} | {s['scores']['rows']} |\n"
+                for t, s in report["targets"].items()
+                for name, m in s["scores"]["models"].items()))
     return 0
 
 

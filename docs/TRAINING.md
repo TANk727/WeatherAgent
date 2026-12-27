@@ -1,6 +1,6 @@
 # Daily training and promotion (Phase 6C)
 
-Built 27 December 2026 (Karachi). Not pushed; promotion is off.
+Built and pushed 27 December 2026 (Karachi). Promotion is off.
 
     python scripts/daily_training.py                    # dry run, no remote write
     python scripts/daily_training.py --promote          # publish improved targets
@@ -20,8 +20,8 @@ CAMS 24 h).
 ## Schedule
 
 `daily-training.yml` runs after a successful "Daily history refresh", on manual
-dispatch (a dry run unless `dry_run` is unticked), or on `repository_dispatch` `drift-detected` (no drift monitor exists
-yet). Random Forest and LSTM daily; SARIMAX on Sundays. SARIMAX is never
+dispatch (a dry run unless `dry_run` is unticked), or on `repository_dispatch` `drift-detected` (the Drift Agent
+only recommends it so far). Random Forest and LSTM daily; SARIMAX on Sundays. SARIMAX is never
 promoted. One run at a time, 150 minute limit, report kept 30 days.
 
 ## Dry run (26 December 2026, this laptop, all three families)
@@ -54,6 +54,12 @@ that starts before adoption is never scored.
 - The better of Random Forest and LSTM is taken, which favours the challenger
   slightly.
 - Frozen 2026 results are never read.
+
+Every run also reports MAE, RMSE and R2 per target for each trained family and
+for the naive baseline (the value 24 hours before the target hour), on the rows
+all of them cover. The challengers were fitted before those rows, so this needs
+no champion and works while a comparison is not yet allowed. It never promotes.
+The naive value is published days later for ERA5, so it is a yardstick only.
 
 ## Earliest possible comparison (Pakistan time, UTC+5)
 
@@ -127,7 +133,6 @@ skips the registry.
 
 ## To activate
 
-1. Push (changes what GitHub runs). The workflow uses the existing
-   `HOPSWORKS_API_KEY` and `HOPSWORKS_PROJECT` secrets.
-2. Run it once by hand with `dry_run` ticked and read the report.
-3. When wanted, set the repository variable `MODEL_PROMOTION` to `enabled`.
+1. Check the first run on GitHub (it uses the existing `HOPSWORKS_API_KEY` and
+   `HOPSWORKS_PROJECT` secrets) and read its report.
+2. When wanted, set the repository variable `MODEL_PROMOTION` to `enabled`.

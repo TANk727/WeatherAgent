@@ -39,6 +39,16 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(found, {"general": "warning", "sensitive": "severe",
                                  "outdoor": "severe"})
 
+    def test_duration_counts_only_hours_in_the_named_band(self):
+        aqi = lambda h: 160.0 if h == 5 else 120.0 if h <= 10 else 60.0
+        found = {h["audience"]: h
+                 for h in alerts.evaluate(forecast(us_aqi=aqi), RULES, NOW)["hazards"]}
+        self.assertEqual(found["sensitive"]["band"], "Unhealthy")
+        self.assertIn("at or above 151 for 1 of the next 24 hours",
+                      found["sensitive"]["explanation"])
+        # The alert itself still covers the milder hours around the peak.
+        self.assertEqual(found["sensitive"]["end"], "2027-01-10T13:00:00+00:00")
+
     def test_heat_uses_temperature_and_humidity(self):
         # 32 C at 70% is about 105 F: the NWS "Danger" band.
         self.assertAlmostEqual(alerts.heat_index_f(32, 70), 105.0, delta=1.5)

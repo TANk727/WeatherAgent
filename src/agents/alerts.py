@@ -92,18 +92,21 @@ def evaluate(forecast: dict | None, rules: dict, now) -> dict:
             peak_time, peak = max(hours, key=lambda pair: pair[1])
             band = [b for b in reached if peak >= b["min"]][-1]
             severity = band["severity"][audience]
+            # The alert lasts for the whole episode; the text counts only the
+            # hours that really reach the band it names.
             start, end = hours[0][0], hours[-1][0]
+            at_band = sum(v >= band["min"] for _, v in hours)
             hazards.append({
                 "key": f"{name}:{audience}", "hazard": name, "audience": audience,
                 "severity": severity, "band": band["label"], "peak": round(peak, 1),
                 "unit": hazard["unit"], "peak_time": peak_time.isoformat(),
-                "start": start.isoformat(), "end": end.isoformat(), "hours": len(hours),
+                "start": start.isoformat(), "end": end.isoformat(), "hours": at_band,
                 "expires_at": (end + HOUR).isoformat(), "advice": hazard["advice"][audience],
                 "source": hazard["source"],
                 "explanation": (
                     f"{band['label']}: forecast {name.replace('_', ' ')} reaches "
                     f"{round(peak, 1)} ({hazard['unit']}), at or above {band['min']} for "
-                    f"{len(hours)} of the next {len(future)} hours."),
+                    f"{at_band} of the next {len(future)} hours."),
             })
     return {"hazards": hazards, "gaps": gaps, "stale": stale,
             "all_clear": not stale and not gaps and not hazards}

@@ -173,6 +173,34 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(int(np.isnan(error).sum()), (n + 1) // 2)
 
 
+    def test_scores_need_no_champion_and_include_the_naive_baseline(self):
+        frames, actual = self.frames, self.frames.targets["target_temperature_c"].to_numpy()
+        mask = self.mask & (frames.horizon["issue_time"]
+                            >= pd.Timestamp("2027-01-02", tz="UTC")).to_numpy()
+        report = promotion.scores(frames, "temperature_c", {
+            "lstm": {"temperature_c": actual + 1.0},
+            "random_forest": {"temperature_c": actual}}, mask)
+        self.assertEqual(report["rows"], int(mask.sum()))
+        models = report["models"]
+        self.assertEqual((models["lstm"]["mae"], models["lstm"]["rmse"]), (1.0, 1.0))
+        self.assertEqual(models["random_forest"]["r2"], 1.0)
+        # The baseline is the reference value 24 h before each target hour.
+        when = frames.horizon["target_time"] - pd.Timedelta(days=1)
+        naive = frames.reference["temperature_c"].reindex(when).to_numpy()
+        self.assertAlmostEqual(models["naive_24h"]["mae"],
+                               float(np.abs(naive - actual)[mask].mean()), places=3)
+
+    def test_scores_of_direction_and_dry_weather_have_no_r2(self):
+        n = len(self.frames.targets)
+        zero = {name: np.zeros(n) for name in ("precipitation_mm", "wind_u_ms")}
+        rain = promotion.scores(self.frames, "precipitation_mm", {"lstm": zero}, self.mask)
+        wind = promotion.scores(self.frames, "wind_direction_deg",
+                                {"lstm": {**zero, "wind_v_ms": -np.ones(n)}}, self.mask)
+        self.assertIsNone(rain["models"]["lstm"]["r2"])
+        self.assertIsNone(wind["models"]["lstm"]["r2"])
+        self.assertLessEqual(wind["models"]["naive_24h"]["mae"], 180)
+
+
 @unittest.skipIf(promotion is None, "training libraries not installed")
 class ReplayTests(unittest.TestCase):
     setUp = DecisionTests.setUp
