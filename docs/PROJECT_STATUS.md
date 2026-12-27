@@ -6,9 +6,10 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 **Next:** the agents run hourly; the first real run succeeded on 27 December at
 15:21 UTC (`AGENTS.md`, "Hourly run"). They create the `forecast_scores` group when
-the first labels arrive. LLM wording and drift-started
-training are built but have never run for real; both stay off until
-`AGENT_LLM` (with a Groq key) and `DRIFT_TRAINING` are set. Then, from
+the first labels arrive. LLM wording is on (`AGENT_LLM`); its first
+report was rejected and the instructions were fixed, so check that the next one
+passes. Drift-started training has never run; keep `DRIFT_TRAINING` unset until a
+few LLM runs have gone well. Then, from
 `REQUIREMENTS.md`: report. SHAP (`EXPLANATIONS.md`) and
 the dashboard (`DASHBOARD.md`) are on `main`; the dashboard is live at
 <https://10pearlsweatheragent.streamlit.app/>, updated after each hourly

@@ -97,7 +97,8 @@ def render(found: dict, evaluation: dict) -> tuple[str, str]:
     if evaluation["hazards"]:
         lines.append("Alerts:")
         for h in evaluation["hazards"]:
-            lines.append(f"- {h['severity']} for {h['audience']}: {h['explanation']} {h['advice']}")
+            lines.append(f"- {h['severity']} for {llm.AUDIENCES[h['audience']]}: "
+                         f"{h['explanation']} {h['advice']}")
     elif evaluation["all_clear"]:
         lines.append("No alert threshold is reached in this forecast.")
     if evaluation["gaps"] or evaluation["stale"]:
@@ -132,9 +133,12 @@ def trigger(found: dict, changes: list[dict], previous: list[dict], now) -> str 
 SYSTEM = (
     "You are a newspaper weather writer. Rewrite this Karachi forecast as a short news-style "
     "report of one or two paragraphs in plain English. Use only the facts given and copy "
-    "numbers and times exactly as written. Mention every alert with its severity word. Say "
-    "what is not available. Call any rain figure experimental. Never say or imply that "
-    "conditions are safe or certain. No headline, lists or markup.")
+    "numbers and times exactly as written. If alerts are listed, use the word alert, and give "
+    "each one's severity, hazard and audience in the words used in the forecast. If the "
+    "forecast says something is not available or could not be checked, say so using the word "
+    "available; otherwise do not mention missing data. Call any rain figure experimental. "
+    "Never say or imply that conditions are safe or certain. No headline, lists or markup.")
+MISSING = re.compile(r"\b(unavailable|missing|not available|no\b[^.]* available)\b", re.I)
 
 
 def polish(body: str, evaluation: dict, recorder: llm.Recorder) -> tuple[str, str]:
@@ -146,11 +150,15 @@ def polish(body: str, evaluation: dict, recorder: llm.Recorder) -> tuple[str, st
     keep = {h["severity"] for h in evaluation["hazards"]}
     if evaluation["hazards"]:
         keep |= {"alert"} | {h["hazard"].replace("_", " ") for h in evaluation["hazards"]}
-    if "not available" in body or "Could not fully check" in body:
+        keep |= {llm.AUDIENCES[h["audience"]] for h in evaluation["hazards"]}
+    gaps = "not available" in body or "Could not fully check" in body
+    if gaps:
         keep.add("available")
     if re.search(r"\brain", text, re.I):
         keep.add("experimental")
     wrong = llm.problems(text, body, tuple(sorted(keep)))
+    if not gaps and " hours available" not in body and MISSING.search(text):
+        wrong.append("invented missing data")
     if wrong:
         recorder.reject("; ".join(wrong))
         return body, "deterministic (LLM rejected: " + ", ".join(wrong) + ")"

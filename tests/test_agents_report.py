@@ -5,7 +5,7 @@ import unittest
 import pandas as pd
 
 from src.agents import alerts, report
-from src.agents.llm import Recorder
+from src.agents.llm import AUDIENCES, Recorder
 from tests.test_agents_alerts import RULES, forecast
 from tests.test_agents_forecast import NOW
 
@@ -62,10 +62,56 @@ class ReportTests(unittest.TestCase):
                 self.assertIn(reason, made["generator"])
                 self.assertEqual(recorder.calls[-1]["status"], "rejected")
                 self.assertEqual(made["text"], made["plain_text"])
-        made = build(dirty, client=writer(good + " An advisory covers everyone else."))
+        made = build(dirty, client=writer(good + " An advisory covers the general public "
+                                          "and outdoor workers."))
         self.assertEqual(made["generator"], "llm", made["generator"])
         self.assertIn("must not be used for decisions", made["text"])
         self.assertIn("Temperature:", made["plain_text"])
+
+    def test_the_first_real_reply(self):
+        """Groq, 27 December 2026: the wrong audience and an invented gap."""
+        reply = ("Temperatures are expected to peak around Monday 08:00. {} because the UV index "
+                 "reaches 4.9; plan breaks in shade and use a shirt, hat and sunscreen.{}")
+        sunny = forecast(uv_index=4.9)
+        gap = " No other precipitation or visibility data are available."
+        workers = "A UV alert, an advisory for outdoor workers, is in place"
+        for text, reasons in (
+                (reply.format("An advisory for outdoor activities has been issued", gap),
+                 ("alert", "outdoor workers", "invented missing data")),
+                (reply.format("A UV alert, an advisory for outdoor activities, is in place", ""),
+                 ("outdoor workers",)),
+                (reply.format(workers, gap), ("invented missing data",)),
+                (reply.format(workers, " Wind data is unavailable."),
+                 ("invented missing data",))):
+            with self.subTest(text):
+                made = build(sunny, client=writer(text))
+                for reason in reasons:
+                    self.assertIn(reason, made["generator"])
+        made = build(sunny, client=writer(reply.format(workers, "")))
+        self.assertEqual(made["generator"], "llm")
+
+    def test_every_word_the_check_needs_is_in_the_forecast_given(self):
+        for values in ({"us_aqi": 160.0}, {"uv_index": 11.0}, {"temperature_c": 44.0},
+                       {"wind_speed_ms": 20.0}):
+            result = forecast(**values)
+            evaluation = alerts.evaluate(result, RULES, NOW)
+            body = report.render(report.facts(result, NOW), evaluation)[0].lower()
+            self.assertTrue(evaluation["hazards"])
+            for h in evaluation["hazards"]:
+                for word in (h["severity"], h["hazard"].replace("_", " "),
+                             AUDIENCES[h["audience"]]):
+                    self.assertIn(word, body)
+
+    def test_the_instructions_name_what_the_check_needs(self):
+        asked = []
+        recorder = Recorder(lambda model, system, body, as_json:
+                            asked.append((system, body)) or "x", ["m"])
+        build(forecast(uv_index=4.9), client=recorder)
+        system, body = asked[0]
+        for word in ("alert", "severity", "hazard", "audience", "available", "experimental"):
+            self.assertIn(word, system)
+        for word in ("advisory", "outdoor workers", "uv"):
+            self.assertIn(word, body.lower())
 
 
 if __name__ == "__main__":

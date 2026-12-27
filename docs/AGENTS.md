@@ -132,7 +132,9 @@ The fixed text is always kept as `plain_text`.
 
 ## LLM wording (Groq)
 
-Off by default; never run against the real service yet. `src/agents/llm.py`,
+First real call 27 December, 19:21 UTC; its report was rejected because the
+instructions did not ask for the word "alert" that the check requires (since
+fixed). `src/agents/llm.py`,
 settings in `config/llm_config.json`. It words alerts (for each audience) and
 the report. It never decides whether there is an alert or how severe it is.
 
@@ -143,7 +145,8 @@ the report. It never decides whether there is an alert or how severe it is.
   there is something to write. Going over the limit gives an error, not a charge.
 - **Checks:** the text is dropped if it adds a number, claims safety or
   certainty, or loses the severity, hazard or peak value (alerts), the alerts,
-  missing data or "experimental" for rain (report). Each alert is checked on its
+  their audience, missing data or "experimental" for rain (report), or if the
+  report mentions missing data that the forecast does not. Each alert is checked on its
   own. A right number given to the wrong thing would **not** be noticed.
 - **Log:** every call goes to `agent_call_log`: `ok`, `failed` or `rejected`.
 - **Data sent:** forecast values, alert rules and wording. Nothing personal.
@@ -199,7 +202,7 @@ version, metric and hours ahead (1-6, 7-12, 13-18, 19-24, all) on the run page.
 
 ## Checks
 
-337 offline tests (332 passed, 5 skipped on Windows). A 7-day hourly simulation on June
+340 offline tests (335 passed, 5 skipped on Windows). A 7-day hourly simulation on June
 2026 history: 169 runs, 32,256 ledger rows, no duplicates, 6 new alerts, 36
 reminders, 8 reports, about 1.8 s a run. It tests behaviour, not accuracy: the
 served bundle was trained on those rows. One live run: about 11 s, 414 MB peak.

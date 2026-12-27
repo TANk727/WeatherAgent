@@ -200,7 +200,8 @@ class FreshMachineTests(unittest.TestCase):
             if model == "down":
                 raise TimeoutError("key=secret-value")
             if not as_json:
-                return "Windy: a wind alert, at advisory and warning level."
+                return ("Windy: a wind alert, at advisory and warning level, for the general "
+                        "public, sensitive groups and outdoor workers.")
             return json.dumps({key: f"An {a['severity']} for {a['audience']}: wind reaches 12."
                                for key, a in json.loads(body).items()})
 
