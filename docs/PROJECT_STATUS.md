@@ -9,10 +9,10 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 the first labels arrive. LLM wording and drift-started
 training are built but have never run for real; both stay off until
 `AGENT_LLM` (with a Groq key) and `DRIFT_TRAINING` are set. Then, from
-`REQUIREMENTS.md`: put the dashboard online; report. SHAP (`EXPLANATIONS.md`) and
-the dashboard (`DASHBOARD.md`) are on `main`; the dashboard runs locally only.
-Its no-key version, fed by a published snapshot, is on `main`,
-first published 27 December (`DASHBOARD_PUBLISH`). Earliest live comparison: AQI
+`REQUIREMENTS.md`: report. SHAP (`EXPLANATIONS.md`) and
+the dashboard (`DASHBOARD.md`) are on `main`; the dashboard is live at
+<https://10pearlsweatheragent.streamlit.app/>, updated after each hourly
+run (`DASHBOARD_PUBLISH`). Earliest live comparison: AQI
 and UV 5 January 2027, weather 10 January (PKT).
 
 **First cloud training** (27 December, 10:45-11:10 UTC): succeeded in 25 minutes,
@@ -81,7 +81,7 @@ offline suite on every push.
 | 6C. Daily training and promotion | Built, dry run only; not pushed, promotion off (`TRAINING.md`) |
 | 7. Agents: forecast, alerts, report, drift | Built and pushed (`AGENTS.md`) |
 | Scheduled inference | Workflow written, disabled |
-| Dashboard | Built; needs no key; not online |
+| Dashboard | Live, needs no key (`DASHBOARD.md`) |
 
 ## Remote resources
 

@@ -15,8 +15,8 @@ State and next task are in `PROJECT_STATUS.md`. Details are in the linked docs.
 
 Hopsworks holds offline Hudi groups. Training runs locally on CPU from local
 Parquet, not from Hopsworks. The agent graph
-(`AGENTS.md`) runs hourly on GitHub Actions; the dashboard (`DASHBOARD.md`) runs
-locally.
+(`AGENTS.md`) runs hourly on GitHub Actions; the dashboard (`DASHBOARD.md`) is
+on Streamlit Community Cloud.
 
 ## Entry points
 

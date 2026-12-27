@@ -1,14 +1,14 @@
 # Dashboard
 
-Built 27 December 2026 with Streamlit. Runs locally, not online yet. Read only:
+Built 27 December 2026 with Streamlit. Live at
+<https://10pearlsweatheragent.streamlit.app/>. Read only:
 it reads one public file (the snapshot), runs no model, writes nothing and needs
 no key.
 
     python -m pip install -r dashboard/requirements.txt -c constraints.txt
     python -m streamlit run dashboard/app.py
 
-The file does not exist until publishing is switched on (below). Until then, or
-to see unpublished data, read Hopsworks directly with the keys in `.env`:
+To see unpublished data, read Hopsworks directly with the keys in `.env`:
 
     $env:DASHBOARD_SOURCE = "hopsworks"
 
@@ -55,8 +55,10 @@ Hopsworks has no read-only key: the `FEATURESTORE` scope covers reading and
 writing (docs read 27 December). A second account as "Data scientist" could not
 change the feature groups but could still create other things.
 
-## Putting it online
+## Hosting
 
-1. Push, set `DASHBOARD_PUBLISH`, and check that `dashboard-data` appears.
-2. On Streamlit Community Cloud (not tried), deploy `dashboard/app.py` from `main`
-   with Python 3.13. It needs no secrets.
+Streamlit Community Cloud since 27 December 2026: `dashboard/app.py` from `main`,
+Python 3.13, no secrets. A push to `main` updates the site. Checked that day
+without signing in: all four pages on desktop, the forecast page at phone size,
+and the next hourly forecast arriving by itself. `.devcontainer/` came with the
+deploy and only affects GitHub Codespaces.
