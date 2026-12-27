@@ -2,3 +2,5 @@
 # Streamlit Community Cloud installs this file, as it sits next to app.py.
 streamlit==1.69.0
 altair==6.4.0
+pandas==2.3.3
+numpy==2.4.6

@@ -47,7 +47,7 @@ failed snapshot does not fail the agents, and the last published file stays.
 
 It is off unless the repository variable `DASHBOARD_PUBLISH` is `enabled`.
 Deleting the variable stops updates; deleting the branch removes the file.
-Publishing has not run on GitHub yet.
+First published 27 December 2026, 17:39 UTC.
 
 ## Why there is no key online
 

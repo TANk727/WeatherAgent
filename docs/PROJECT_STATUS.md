@@ -12,7 +12,7 @@ training are built but have never run for real; both stay off until
 `REQUIREMENTS.md`: put the dashboard online; report. SHAP (`EXPLANATIONS.md`) and
 the dashboard (`DASHBOARD.md`) are on `main`; the dashboard runs locally only.
 Its no-key version, fed by a published snapshot, is on `main`,
-switched off by `DASHBOARD_PUBLISH` and not yet run on GitHub. Earliest live comparison: AQI
+first published 27 December (`DASHBOARD_PUBLISH`). Earliest live comparison: AQI
 and UV 5 January 2027, weather 10 January (PKT).
 
 **First cloud training** (27 December, 10:45-11:10 UTC): succeeded in 25 minutes,
