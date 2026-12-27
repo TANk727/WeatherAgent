@@ -1,6 +1,6 @@
 # Agents
 
-Built 27 December 2026. The hourly run is switched off; no notification is ever
+Built 27 December 2026. The hourly run is on since 27 December 15:21 UTC; no notification is ever
 sent.
 The `forecast_ledger` group was created that day with one manual upload.
 
@@ -53,7 +53,8 @@ resolved alert, a failure. `agent_call_log` appears with the first LLM call.
 ## Hourly run
 
 `.github/workflows/forecast.yml` ("Hourly agents") starts when **Live ingestion**
-succeeds, whoever started that. It is off until `SCHEDULED_FORECASTS` is set.
+succeeds, whoever started that. It needs `SCHEDULED_FORECASTS`, set on 27
+December. First real run: 15:21 UTC, 5 minutes, 192 forecasts, no errors.
 
 A dependent workflow was chosen over a job inside Live ingestion: an agent
 failure cannot turn a good ingestion red, it has its own lock, time limit and

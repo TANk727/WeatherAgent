@@ -4,10 +4,10 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 ## RESUME HERE
 
-**Next:** the hourly agent run is on `main`; `SCHEDULED_FORECASTS` was set on 27
-December (`AGENTS.md`, "Hourly run"). It creates the `forecast_scores` group when
+**Next:** the agents run hourly; the first real run succeeded on 27 December at
+15:21 UTC (`AGENTS.md`, "Hourly run"). They create the `forecast_scores` group when
 the first labels arrive. LLM wording and drift-started
-training are built on `feat/llm-agents`, not pushed; both stay off until
+training are built but have never run for real; both stay off until
 `AGENT_LLM` (with a Groq key) and `DRIFT_TRAINING` are set. Then, from
 `REQUIREMENTS.md`: SHAP; dashboard; report. Earliest live comparison: AQI
 and UV 5 January 2027, weather 10 January (PKT).
@@ -46,7 +46,7 @@ the earlier `36c8515` succeeded (26 December 23:17 and 27 December 00:17 UTC).
   succeeded; ERA5 to 20 December, CAMS to 24.
 - `forecast_ledger` (version 1, offline) holds 192 forecasts issued 27
   December 02:00 UTC, uploaded by hand and verified. No schedule adds more.
-- The hourly agent workflow and the Groq wording have never run for real.
+- The Groq wording and drift-started training have never run for real.
 - The frozen-file check hashes exact bytes: a fresh Windows checkout would
   probably fail it through line-ending conversion.
 

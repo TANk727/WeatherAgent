@@ -34,7 +34,7 @@ locally; scheduled inference is disabled and there is no dashboard.
 | `evaluate_2026.py` | Frozen champions scored on 2026 (`docs/evaluation_freeze.json`) | manual |
 | `refit_champions.py` (`--fetch`) | Refit frozen champions into `models/production/` | manual |
 | `model_registry.py champions\|sarimax` (`--write`) | Register and verify in the Model Registry | manual |
-| `run_agents.py` (`--store`, `--remote`, `--offline`) | Agent graph, dry run by default | `.github/workflows/forecast.yml`, after ingestion, switched off |
+| `run_agents.py` (`--store`, `--remote`, `--offline`) | Agent graph, dry run by default | `.github/workflows/forecast.yml`, after ingestion |
 | `run_forecast.py` (`--store`, `--remote`) | Forecast Agent and ledger only | manual |
 | `simulate_agents.py`, `build_drift_reference.py` | Behaviour check; drift reference | manual |
 | `daily_training.py` (`--promote`) | Train, compare with champions, optionally publish | `.github/workflows/daily-training.yml`, after history refresh |
