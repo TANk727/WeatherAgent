@@ -1,12 +1,19 @@
 # Dashboard
 
 Built 27 December 2026 with Streamlit. Runs locally, not online yet. Read only:
-it reads Hopsworks, runs no model and writes nothing.
+it reads one public file (the snapshot), runs no model, writes nothing and needs
+no key.
 
     python -m pip install -r dashboard/requirements.txt -c constraints.txt
     python -m streamlit run dashboard/app.py
 
-It needs `HOPSWORKS_API_KEY` and `HOPSWORKS_PROJECT`, from `.env`.
+The file does not exist until publishing is switched on (below). Until then, or
+to see unpublished data, read Hopsworks directly with the keys in `.env`:
+
+    $env:DASHBOARD_SOURCE = "hopsworks"
+
+`DASHBOARD_SOURCE` can also be the path of a file made by
+`python scripts/dashboard_snapshot.py snapshot.json`.
 
 | Page | Shows |
 |---|---|
@@ -15,20 +22,41 @@ It needs `HOPSWORKS_API_KEY` and `HOPSWORKS_PROJECT`, from `.env`.
 | Models and drift | Live scores, 2026 scores, SHAP, drift checks |
 | Karachi's climate | Figures from `EDA_REPORT.md` |
 
-- The first load takes about 20 seconds; the data is then kept for 10 minutes.
-- A table that cannot be read is named. The last good read is shown if this
-  server has one.
-- A forecast older than 3 hours is marked as old.
+- Data is kept for 5 minutes. Reading Hopsworks directly takes about 20 seconds.
+- A part that cannot be read is named, or shown with the time it was last read.
+- A forecast older than 3 hours is marked as old, and the page then says that
+  alerts have not been checked instead of "no alert is active".
 - Rain is labelled experimental and never appears as an alert.
 - Alerts come from the newest saved agent state, up to 24 hours old when nothing
   changed. Expired alerts are hidden.
 - SHAP is the overall result; a single forecast is explained only by
   `scripts/explain_champions.py --live`.
 
+## The snapshot
+
+`src/dashboard/snapshot.py` reads the five agent tables and keeps only what the
+pages show: the newest forecast, alerts and report, the newest 100 LLM calls,
+drift results and live scores. **It is public**, prompts and responses included;
+they hold only forecast and alert text. Provider error messages are left out,
+and known secret values are redacted.
+
+After each stored hourly run, `forecast.yml` builds it and hands it to a separate
+`publish` job, which replaces the one-commit branch `dashboard-data`. Only that
+job may write to the repository; it runs no project code and gets no secrets. A
+failed snapshot does not fail the agents, and the last published file stays.
+
+It is off unless the repository variable `DASHBOARD_PUBLISH` is `enabled`.
+Deleting the variable stops updates; deleting the branch removes the file.
+Publishing has not run on GitHub yet.
+
+## Why there is no key online
+
+Hopsworks has no read-only key: the `FEATURESTORE` scope covers reading and
+writing (docs read 27 December). A second account as "Data scientist" could not
+change the feature groups but could still create other things.
+
 ## Putting it online
 
-Streamlit Community Cloud is the candidate; not tried. Hugging Face needs a paid
-plan for this kind of app (docs read 27 December). It would need the two
-Hopsworks values as app secrets, entered by the owner. That key can also write,
-so check whether a read-only one can be made first. LLM prompts and responses
-would become public; they hold only forecast text.
+1. Push, set `DASHBOARD_PUBLISH`, and check that `dashboard-data` appears.
+2. On Streamlit Community Cloud (not tried), deploy `dashboard/app.py` from `main`
+   with Python 3.13. It needs no secrets.

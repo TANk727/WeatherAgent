@@ -29,5 +29,5 @@ December 2026. The brief takes priority over earlier suggestions in these docs.
 | CI/CD: ingestion hourly, training daily | Done | Training on drift is accepted, never sent |
 | EDA per metric | Done | |
 | SHAP or LIME | Done | Overall and per forecast (`EXPLANATIONS.md`) |
-| Deployed dashboard | Built, not online | Runs locally on live Hopsworks data (`DASHBOARD.md`); single-forecast SHAP is not on it |
+| Deployed dashboard | Built, not online | Runs locally; needs no key, reads a published snapshot (`DASHBOARD.md`); single-forecast SHAP is not on it |
 | Final report | Missing | |

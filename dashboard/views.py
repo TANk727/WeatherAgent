@@ -6,8 +6,6 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from src.agents import scoring
-from src.config import load_settings
 from src.dashboard import data
 
 AUDIENCES = {"general": "Everyone", "sensitive": "Sensitive groups", "outdoor": "Outdoor workers"}
@@ -15,43 +13,44 @@ BOXES = {"severe": (st.error, ":material/emergency_home:"),
          "warning": (st.warning, ":material/warning:"),
          "advisory": (st.info, ":material/info:")}
 HEIGHT = 170
+NAMES = {"forecast": "The forecast", "runs": "The list of runs",
+         "states": "Alerts and the report", "calls": "The LLM call log",
+         "drift": "The drift checks", "scores": "Live scores"}
 
 
 @st.cache_resource
 def _kept() -> dict:
-    return {}  # the last good read of each table
+    return {}  # the last snapshot this server read
 
 
-@st.cache_data(ttl=600, show_spinner="Reading the latest forecast from Hopsworks (about 20 s)")
+@st.cache_data(ttl=300, show_spinner="Reading the latest data")
 def _load() -> dict:
-    return data.load(load_settings())
+    return data.load()
 
 
-def loaded() -> dict:
-    """The tables; a table that cannot be read now is shown from the last good
-    read of this server, with a note."""
+def loaded(*needed: str) -> dict:
+    """{part: value} for the parts a page needs. A part that is not there is
+    named and left out; an old one is shown with its time."""
     kept = _kept()
     try:
-        found = _load()
-    except Exception as exc:  # no connection at all
-        found = {"tables": {}, "errors": {n: type(exc).__name__ for n in data.DAYS},
-                 "read_at": pd.Timestamp.now(tz="UTC")}
-    kept.update({n: (rows, found["read_at"]) for n, rows in found["tables"].items()})
-    tables = dict(found["tables"])
-    for name in found["errors"]:
-        if name in kept:
-            tables[name] = kept[name][0]
-            st.warning(f"{_plain(name)} could not be read just now. Showing what was read at "
-                       f"{data.clock(kept[name][1])}.")
-        else:
-            st.error(f"{_plain(name)} could not be read just now. Try again in a few minutes.")
-    return {"tables": tables, "missing": {n for n in found["errors"] if n not in tables}}
-
-
-def _plain(table: str) -> str:
-    return {"forecast_ledger": "The forecast", "agent_state": "Alerts and the report",
-            "agent_call_log": "The LLM call log", "drift_log": "The drift log",
-            "forecast_scores": "Live scores"}[table]
+        kept["found"] = _load()
+    except Exception:  # details could name paths or hosts
+        if "found" not in kept:
+            st.error("The data could not be read just now. Try again in a few minutes.")
+            return {}
+        st.warning("New data could not be read just now. Showing what was read at "
+                   f"{data.clock(kept['found']['read_at'])}.")
+    found, out = kept["found"], {}
+    for name in needed:
+        part = found["parts"].get(name)
+        if part is None:
+            st.error(f"{NAMES[name]} could not be read just now.")
+            continue
+        if part["as_of"] != found["read_at"]:
+            st.warning(f"{NAMES[name]} could not be updated. Showing what was read at "
+                       f"{data.clock(part['as_of'])}.")
+        out[name] = part["value"]
+    return out
 
 
 def _blue() -> str:
@@ -151,23 +150,24 @@ def _card(frame: pd.DataFrame, column: str) -> None:
 def forecast() -> None:
     now = pd.Timestamp.now(tz="UTC")
     st.title("Karachi, the next 24 hours", anchor=False)
-    found = loaded()
-    tables, missing = found["tables"], found["missing"]
-    frame = data.latest_forecast(tables.get("forecast_ledger"))
-    state = next(iter(data.states(tables.get("agent_state"))), None)
+    found = loaded("forecast", "states")
+    frame = data.hours(found.get("forecast"))
+    state = next(iter(found.get("states", [])), None)
+    current = False  # whether the hourly runs, and so the alert checks, are recent
     if frame.empty:
-        if "forecast_ledger" not in missing:
+        if "forecast" in found:
             st.info("No forecast was saved in the last two days.")
     else:
-        issued = pd.Timestamp(frame.attrs["issued"])
+        issued = pd.Timestamp(found["forecast"]["issued"])
         age = now - issued
         st.caption(f"Issued {data.local(issued):%A %d %B, %H:%M} PKT by model version "
-                   f"{frame.attrs['version']}. A forecast, not a measurement.")
-        if age > data.STALE_AFTER:
+                   f"{found['forecast']['version']}. A forecast, not a measurement.")
+        current = age <= data.STALE_AFTER
+        if not current:
             st.warning(f"This forecast is {age / pd.Timedelta(hours=1):.0f} hours old. "
                        "Newer hourly runs have not arrived.")
 
-    if "agent_state" not in missing:
+    if "states" in found:
         active = data.active_alerts(state, now)
         for alert in active:
             box, icon = BOXES[alert["severity"]]
@@ -175,7 +175,9 @@ def forecast() -> None:
                 f"{alert['severity']}**, "
                 f"{data.clock(alert['start'])} to {data.clock(alert['expires_at'])}  \n"
                 + _escape(data.alert_text(alert)), icon=icon)
-        if not active and state:
+        if state and not current:
+            st.warning("Alerts have not been checked recently, so new ones may be missing.")
+        elif state and not active:
             st.info("No alert is active. Alerts cover heat, wind, air quality and UV. "
                     "They do not cover rain.")
         elif not state:
@@ -211,47 +213,47 @@ def activity() -> None:
     st.title("Agent activity", anchor=False)
     st.caption("Four agents run after every hourly data update: forecast, alerts, report and "
                "drift monitoring.")
-    found = loaded()
-    tables, missing = found["tables"], found["missing"]
-    states = data.states(tables.get("agent_state"))
-    history = data.runs(tables.get("forecast_ledger"))
-    calls = pd.DataFrame(tables.get("agent_call_log") or [])
+    found = loaded("states", "calls", "runs")
+    history = found.get("runs", [])
+    calls = pd.DataFrame(found.get("calls", []))
 
     first, second, third = st.columns(3)
-    first.metric("Last forecast saved", "None in 2 days" if history.empty
-                 else data.clock(history["saved"].iloc[0]), border=True)
+    unknown = "Not available"
+    first.metric("Last forecast saved", unknown if "runs" not in found else
+                 data.clock(history[0]["saved"]) if history else "None in 2 days", border=True)
     failed = int((calls["status"] != "ok").sum()) if len(calls) else 0
-    second.metric("LLM calls, last 8 days", len(calls), border=True)
-    third.metric("Failed or rejected", failed, border=True)
+    second.metric("LLM calls, last 8 days", len(calls) if "calls" in found else unknown,
+                  help="At most the newest 100 are kept here.", border=True)
+    third.metric("Failed or rejected", failed if "calls" in found else unknown, border=True)
 
     st.header("Alerts issued", anchor=False)
-    changes = data.alert_changes(states)
+    changes = data.alert_changes(found.get("states", []))
     if len(changes):
         changes["audience"] = changes["audience"].map(AUDIENCES)
         st.dataframe(changes, hide_index=True, column_config={
             "time": st.column_config.DatetimeColumn("Time (PKT)", format="ddd D MMM, HH:mm"),
             "change": "Change", "alert": "Alert", "audience": "For", "severity": "Severity"})
         st.caption("Alerts are shown here only. Nothing is sent to anyone yet.")
-    elif "agent_state" not in missing:
+    elif "states" in found:
         st.info("No alert was issued in the last 8 days.")
 
     st.header("LLM calls", anchor=False)
     if calls.empty:
-        if "agent_call_log" not in missing:
-            st.info("No LLM call has been made. Alerts and reports use fixed text until the "
-                    "LLM is switched on.")
+        if "calls" in found:
+            st.info("No LLM call in the last 8 days. Alerts and reports use fixed text until the "
+                    "LLM is used.")
     else:
         calls = calls.sort_values("event_time", ascending=False).reset_index(drop=True)
         if st.toggle("Only failed or rejected"):
             calls = calls[calls["status"] != "ok"].reset_index(drop=True)
         shown = calls.assign(time=[data.local(t) for t in calls["event_time"]])
         picked = st.dataframe(
-            shown[["time", "agent", "model", "status", "latency_ms", "error_message"]],
+            shown[["time", "agent", "model", "status", "latency_ms", "error_type"]],
             hide_index=True, on_select="rerun", selection_mode="single-row", column_config={
                 "time": st.column_config.DatetimeColumn("Time (PKT)", format="ddd D MMM, HH:mm"),
                 "agent": "Agent", "model": "Model", "status": "Status",
                 "latency_ms": st.column_config.NumberColumn("Took (ms)"),
-                "error_message": "Problem"})
+                "error_type": "Problem"})
         st.caption("Select a row to read its prompt and response.")
         for row in picked.selection.rows[:1]:
             left, right = st.columns(2)
@@ -262,22 +264,21 @@ def activity() -> None:
 
     st.header("Forecast runs", anchor=False)
     if len(history):
-        table = pd.DataFrame({"issued": [data.local(t) for t in history.index],
-                              "saved": [data.local(t) for t in history["saved"]],
-                              "values": history["values"].to_numpy()})
+        table = pd.DataFrame([{"issued": data.local(r["issued"]), "saved": data.local(r["saved"]),
+                               "values": r["values"]} for r in history])
         st.dataframe(table, hide_index=True, column_config={
             "issued": st.column_config.DatetimeColumn("Forecast hour (PKT)",
                                                       format="ddd D MMM, HH:mm"),
             "saved": st.column_config.DatetimeColumn("Saved (PKT)", format="ddd D MMM, HH:mm"),
             "values": "Values saved"})
         st.caption("Last two days. A complete run saves 192 values: 8 outputs for 24 hours.")
-    elif "forecast_ledger" not in missing:
+    elif "runs" in found:
         st.info("No forecast was saved in the last two days.")
 
 
 # -- models and drift --------------------------------------------------------
-def _live_scores(rows: list[dict] | None) -> None:
-    board = [b for b in scoring.scoreboard(rows or []) if b["horizons"] == "1-24" and b["rows"]]
+def _live_scores(board: list[dict]) -> None:
+    board = [b for b in board if b["horizons"] == "1-24" and b["rows"]]
     if not board:
         st.info("No live scores yet. The official values arrive days later: from about "
                 "29 December for air quality and UV, and 3 January for weather.")
@@ -293,12 +294,11 @@ def _live_scores(rows: list[dict] | None) -> None:
 
 def models() -> None:
     st.title("Models and drift", anchor=False)
-    found = loaded()
-    tables, missing = found["tables"], found["missing"]
+    found = loaded("scores", "drift")
 
     st.header("How accurate the live forecasts are", anchor=False)
-    if "forecast_scores" not in missing:
-        _live_scores(tables.get("forecast_scores"))
+    if "scores" in found:
+        _live_scores(found["scores"])
 
     st.header("How accurate the models were on 2026", anchor=False)
     st.dataframe([{"Forecast": m, "Model": f, "Measure": k, "Error": f"{s:#.3g}",
@@ -334,9 +334,9 @@ def models() -> None:
                "what causes the weather.")
 
     st.header("Drift", anchor=False)
-    latest = data.latest_drift(tables.get("drift_log"))
+    latest = pd.DataFrame(found.get("drift", []))
     if latest.empty:
-        if "drift_log" not in missing:
+        if "drift" in found:
             st.info("No drift check was saved in the last three weeks.")
         return
     breaches = latest[~latest["status"].isin(["ok", "insufficient_evidence"])]
@@ -346,7 +346,6 @@ def models() -> None:
             f"and {waiting} do not have enough data yet.")
     (st.warning if len(breaches) else st.info)(text)
     labels = {"ok": "Within limits", "insufficient_evidence": "Not enough data yet"}
-    latest = latest.sort_values(["drift_type", "metric"])
     st.dataframe(pd.DataFrame({
         "Check": latest["drift_type"].str.capitalize(), "Data": latest["metric"],
         "Result": [labels.get(s, s.replace("_", " ").capitalize()) for s in latest["status"]],

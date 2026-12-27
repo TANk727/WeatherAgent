@@ -55,7 +55,7 @@ locally.
 | `src/forecasting/` | `features.py`, `dataset.py` (targets, masks), `baselines.py`, `selection.py`, `forest.py`, `sarimax.py`, `lstm.py`, `inference.py`, `live_inputs.py`, `registry.py`, `champion.py`, `explain.py` (SHAP) |
 | `src/training/` | `data.py` (tables from Hopsworks), `candidates.py`, `promotion.py`, `replay.py`; `config/training_config.json`, `config/promotion_rule.json` |
 | `src/agents/` | `graph.py`, `forecast.py`, `store.py`, `ledger_hopsworks.py`, `alerts.py`, `notify.py`, `report.py`, `drift.py`, `scoring.py`, `remote.py`, `llm.py`, `training.py`, `runtime.py`; `config/alert_rules.json`, `config/drift_*.json`, `config/llm_config.json` |
-| `dashboard/`, `src/dashboard/` | `app.py`, `views.py` (Streamlit pages); `data.py` (reads Hopsworks, writes nothing) |
+| `dashboard/`, `src/dashboard/` | `app.py`, `views.py` (Streamlit pages); `data.py` (reads the public snapshot); `snapshot.py` (builds it from Hopsworks) |
 | `tests/` | Offline; `test_live_data_sources.py` is the only live one |
 
 ## Local files (ignored by Git)

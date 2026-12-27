@@ -42,6 +42,8 @@ jobs:
     permissions:
       contents: read
       actions: write  # only to start the training workflow after drift
+    outputs:
+      snapshot: ${{ steps.handover.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -107,3 +109,51 @@ jobs:
         with:
           path: agent-outbox.json
           key: agent-outbox-${{ github.run_id }}-${{ github.run_attempt }}
+      # The public dashboard reads this file, so it needs no Hopsworks key. A
+      # failure here must not fail the agents.
+      - name: Dashboard snapshot
+        id: snapshot
+        if: "!cancelled() && steps.agents.outputs.stored == 'true' && vars.DASHBOARD_PUBLISH == 'enabled'"
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python scripts/dashboard_snapshot.py snapshot.json
+        env:
+          HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+          HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}  # only so that it can be redacted
+      - name: Hand over the snapshot
+        id: handover
+        if: "!cancelled() && steps.snapshot.outcome == 'success'"
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-snapshot
+          path: snapshot.json
+          retention-days: 1
+
+  # Its own job: the only one that may write to the repository runs no project
+  # code, installs nothing and holds no other secret.
+  publish:
+    needs: agents
+    if: "!cancelled() && needs.agents.outputs.snapshot == 'true' && github.ref == 'refs/heads/main'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dashboard-snapshot
+          path: site
+      - name: Replace the dashboard-data branch
+        # One commit without history, so the repository does not grow.
+        run: |
+          python3 -m json.tool site/snapshot.json > /dev/null
+          cd site
+          git init -q -b dashboard-data
+          git add snapshot.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Dashboard snapshot"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git" dashboard-data:dashboard-data
+        env:
+          TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}

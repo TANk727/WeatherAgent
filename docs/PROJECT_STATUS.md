@@ -10,7 +10,9 @@ the first labels arrive. LLM wording and drift-started
 training are built but have never run for real; both stay off until
 `AGENT_LLM` (with a Groq key) and `DRIFT_TRAINING` are set. Then, from
 `REQUIREMENTS.md`: put the dashboard online; report. SHAP (`EXPLANATIONS.md`) and
-the dashboard (`DASHBOARD.md`) are on `main`; the dashboard runs locally only. Earliest live comparison: AQI
+the dashboard (`DASHBOARD.md`) are on `main`; the dashboard runs locally only.
+Its no-key version, fed by a published snapshot, is on `feat/public-dashboard`,
+switched off by `DASHBOARD_PUBLISH` and not yet run on GitHub. Earliest live comparison: AQI
 and UV 5 January 2027, weather 10 January (PKT).
 
 **First cloud training** (27 December, 10:45-11:10 UTC): succeeded in 25 minutes,
@@ -79,7 +81,7 @@ offline suite on every push.
 | 6C. Daily training and promotion | Built, dry run only; not pushed, promotion off (`TRAINING.md`) |
 | 7. Agents: forecast, alerts, report, drift | Built and pushed (`AGENTS.md`) |
 | Scheduled inference | Workflow written, disabled |
-| Dashboard, deployment | Not started |
+| Dashboard | Built; needs no key; not online |
 
 ## Remote resources
 

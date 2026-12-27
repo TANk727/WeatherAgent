@@ -76,7 +76,31 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(job["permissions"], {"contents": "read", "actions": "write"})
         self.assertEqual({k for k, v in run["env"].items() if "secrets." in v},
                          {"HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT", "GROQ_API_KEY"})
-        self.assertEqual(job["steps"][-1]["if"].split(" && ")[0], "always()")
+        keep = next(s for s in job["steps"] if s.get("name") == "Keep unsent rows")
+        self.assertEqual(keep["if"].split(" && ")[0], "always()")
+
+    def test_publishing_the_dashboard_is_separate_and_off_by_default(self):
+        import yaml
+
+        data = yaml.safe_load((ROOT / ".github" / "workflows" / "forecast.yml")
+                              .read_text(encoding="utf-8"))
+        agents, publish = data["jobs"]["agents"], data["jobs"]["publish"]
+        steps = {s.get("id"): s for s in agents["steps"]}
+        self.assertIn("vars.DASHBOARD_PUBLISH == 'enabled'", steps["snapshot"]["if"])
+        self.assertIn("steps.agents.outputs.stored == 'true'", steps["snapshot"]["if"])
+        for name in ("snapshot", "handover"):  # neither may fail the agents
+            self.assertIs(steps[name]["continue-on-error"], True)
+        self.assertEqual(agents["outputs"],
+                         {"snapshot": "${{ steps.handover.outcome == 'success' }}"})
+        # The job that can write to the repository runs no project code and
+        # sees no secret; it can only replace its own branch.
+        self.assertEqual(publish["permissions"], {"contents": "write"})
+        self.assertIn("needs.agents.outputs.snapshot == 'true'", publish["if"])
+        self.assertIn("github.ref == 'refs/heads/main'", publish["if"])
+        self.assertNotIn("secrets.", str(publish))
+        self.assertNotIn("checkout", str(publish))
+        self.assertIn("dashboard-data:dashboard-data", publish["steps"][-1]["run"])
+        self.assertNotIn("main", publish["steps"][-1]["run"])
 
     @unittest.skipUnless(os.name == "posix", "needs a POSIX shell")
     def test_agents_write_only_when_enabled_on_main_without_dry_run(self):

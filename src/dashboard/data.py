@@ -1,25 +1,23 @@
-"""What the dashboard shows, read from Hopsworks. It writes nothing.
+"""What the dashboard pages show, taken from a snapshot (`snapshot.py`).
 
-Every table is read on its own: one that fails or does not exist yet leaves a
-gap that the page names, and never an invented value.
+The source is the public file by default, so no key is needed. For a local run,
+`DASHBOARD_SOURCE` can be `hopsworks` or the path of a snapshot file.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import urllib.request
 from pathlib import Path
+from typing import Callable
 
 import pandas as pd
 
-from src.agents import remote
-from src.config import Settings, redact
-from src.feature_store import engineered
-from src.feature_store.schemas import BY_NAME
-
 ROOT = Path(__file__).resolve().parent.parent.parent
+PUBLIC = "https://raw.githubusercontent.com/TANk727/WeatherAgent/dashboard-data/snapshot.json"
+MAX_BYTES = 5_000_000
 PKT = "Asia/Karachi"
-DAYS = {"forecast_ledger": 2, "agent_state": 8, "agent_call_log": 8, "drift_log": 22,
-        "forecast_scores": 22}
 STALE_AFTER = pd.Timedelta(hours=3)  # one missed hourly run is not yet news
 METRICS = {  # name, unit, decimals
     "temperature_c": ("Temperature", "°C", 1),
@@ -44,22 +42,25 @@ PAST = [  # metric, model, measure, score, simple method, its score, passed
 ]
 
 
-def load(settings: Settings, store=None, now=None) -> dict:
-    """{"tables": {name: rows or None if not created}, "errors": {name: why}}."""
-    now = pd.Timestamp(now) if now is not None else pd.Timestamp.now(tz="UTC")
-    if store is None:
+def load(source: str | None = None, opener: Callable = urllib.request.urlopen) -> dict:
+    source = source or os.environ.get("DASHBOARD_SOURCE") or PUBLIC
+    if source == "hopsworks":
         from src.agents.runtime import Hopsworks
+        from src.config import load_settings
+        from src.dashboard import snapshot
 
-        store = Hopsworks(settings).store
-    tables, errors = {}, {}
-    for name, days in DAYS.items():
-        try:
-            group = engineered.existing(store, BY_NAME[name])
-            tables[name] = None if group is None else remote.read(
-                group, now - pd.Timedelta(days=days))
-        except Exception as exc:
-            errors[name] = redact(f"{type(exc).__name__}: {exc}", settings.secrets())[:200]
-    return {"tables": tables, "errors": errors, "read_at": now}
+        return snapshot.build(Hopsworks(load_settings()).store)
+    if source.startswith("https://"):
+        with opener(source, timeout=20) as response:
+            text = response.read(MAX_BYTES + 1)
+        if len(text) > MAX_BYTES:
+            raise ValueError("the snapshot is too large")
+    else:
+        text = Path(source).read_bytes()
+    found = json.loads(text)
+    if found.get("format") != 1:
+        raise ValueError("unknown snapshot format")
+    return found
 
 
 def local(moment) -> pd.Timestamp:
@@ -77,42 +78,26 @@ def compass(degrees: float) -> str:
     return names[round(degrees / 45) % 8]
 
 
-def latest_forecast(ledger: list[dict] | None) -> pd.DataFrame:
+def hours(forecast: dict | None) -> pd.DataFrame:
     """One row per hour of the newest forecast; percentages as 0-100."""
-    if not ledger:
+    if not forecast or not forecast["rows"]:
         return pd.DataFrame()
-    frame = pd.DataFrame(ledger)
-    frame = frame[frame["event_time"] == frame["event_time"].max()]
+    frame = pd.DataFrame(forecast["rows"])
+    frame["target_time"] = pd.to_datetime(frame["target_time"], utc=True)
     out = frame.pivot_table(index="target_time", columns="metric", values="predicted")
     out = out.reindex(columns=list(METRICS))
     out["rain_probability"] *= 100
     calm = frame[(frame["metric"] == "wind_direction_deg")
                  & (frame["status"] == "uncertain_low_wind")]["target_time"]
     out["calm"] = out.index.isin(calm)
-    out.attrs.update(issued=str(frame["event_time"].max()),
-                     version=int(frame["model_version"].max()))
     return out
-
-
-def runs(ledger: list[dict] | None) -> pd.DataFrame:
-    if not ledger:
-        return pd.DataFrame()
-    grouped = pd.DataFrame(ledger).groupby("event_time")
-    out = pd.DataFrame({"values": grouped.size(), "saved": grouped["available_at"].max()})
-    return out.sort_index(ascending=False)
-
-
-def states(rows: list[dict] | None) -> list[dict]:
-    """Saved agent states, newest first."""
-    out = [{**row, **json.loads(row["state_json"])} for row in rows or []]
-    return sorted(out, key=lambda r: r["event_time"], reverse=True)
 
 
 def active_alerts(state: dict | None, now) -> list[dict]:
     if not state:
         return []
     order = ("severe", "warning", "advisory")
-    found = [a for a in state["alerts"].values()
+    found = [a for a in state["alerts"]
              if a["state"] == "active" and pd.Timestamp(a["expires_at"]) > pd.Timestamp(now)]
     return sorted(found, key=lambda a: (order.index(a["severity"]), a["key"]))
 
@@ -126,20 +111,12 @@ def alert_text(alert: dict) -> str:
     return text[:1].upper() + text[1:].replace(" uv ", " UV ")
 
 
-def alert_changes(found: list[dict]) -> pd.DataFrame:
+def alert_changes(states: list[dict]) -> pd.DataFrame:
     rows = [{"time": local(s["event_time"]), "change": c["change"],
              "alert": hazard(c["key"].split(":")[0]),
              "audience": c["key"].split(":")[-1], "severity": c["severity"]}
-            for s in found for c in s["run"]["changes"]]
+            for s in states for c in s["changes"]]
     return pd.DataFrame(rows)
-
-
-def latest_drift(rows: list[dict] | None) -> pd.DataFrame:
-    """The newest result of every check."""
-    if not rows:
-        return pd.DataFrame()
-    frame = pd.DataFrame(rows).sort_values("event_time")
-    return frame.drop_duplicates(["drift_type", "metric"], keep="last")
 
 
 def read_json(name: str) -> dict:
