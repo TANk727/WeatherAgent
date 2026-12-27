@@ -1,0 +1,3 @@
+# Agents: LangGraph orchestration. Install on top of the training set.
+-r requirements-train.txt
+langgraph==1.3.6

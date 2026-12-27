@@ -82,13 +82,15 @@ GROUPS = (
         "Archived and live forecast inputs; event_time is the valid time",
     ),
     # Engineered features (two wide groups) are declared in engineered.py.
+    # Append-only. Reference values arrive later and are kept apart, so a
+    # stored forecast is never rewritten. See src/agents/ledger_hopsworks.py.
     FeatureGroup(
         "forecast_ledger", 1, ("forecast_id",),
-        {"forecast_id": "string", "model_name": "string", "model_version": "int",
+        {"forecast_id": "string", "city": "string", "model_name": "string",
+         "model_version": "int", "bundle_version": "string", "model_family": "string",
          "metric": "string", "horizon_h": "int", "target_time": "timestamp",
-         "predicted": "double", "actual": "double", "actual_source": "string",
-         "scored_at": "timestamp"},
-        "Every forecast, later completed with its reference value",
+         "predicted": "double", "unit": "string", "status": "string"},
+        "Every forecast, with its model version and availability",
     ),
     FeatureGroup(
         "agent_events", 1, ("event_id",),

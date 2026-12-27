@@ -72,3 +72,22 @@ tzdata==2026.6
 tzlocal==5.4.5
 urllib3==2.8.1
 zstandard==0.26.0
+# Added 27 December 2026 for the agents (langgraph).
+httpcore2==2.18.2
+httpx2==2.18.2
+jsonpatch==1.49
+jsonpointer==3.13
+langchain-core==1.9.7
+langchain-protocol==0.0.22
+langgraph==1.3.6
+langgraph-checkpoint==4.4.2
+langgraph-prebuilt==1.2.0
+langgraph-sdk==0.4.17
+langsmith==0.18.3
+meteorjson==3.13.0
+ormsgpack==1.13.1
+requests-toolbelt==1.0.0
+truststore==0.10.5
+uuid_utils==1.3.0
+websockets==17.4
+xxhash==4.1.0
