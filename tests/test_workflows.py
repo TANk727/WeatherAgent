@@ -70,7 +70,10 @@ class WorkflowTests(unittest.TestCase):
         run = next(s for s in job["steps"] if s.get("id") == "agents")
         self.assertEqual({k: v for k, v in run["env"].items() if "secrets." not in v}, {
             "ENABLED": "${{ vars.SCHEDULED_FORECASTS }}", "DRY_RUN": "${{ inputs.dry_run }}",
-            "REF": "${{ github.ref }}", "LLM": "${{ vars.AGENT_LLM }}"})
+            "REF": "${{ github.ref }}", "LLM": "${{ vars.AGENT_LLM }}",
+            "DRIFT_TRAINING": "${{ vars.DRIFT_TRAINING }}",
+            "GITHUB_TOKEN": "${{ vars.DRIFT_TRAINING == 'enabled' && github.token || '' }}"})
+        self.assertEqual(job["permissions"], {"contents": "read", "actions": "write"})
         self.assertEqual({k for k, v in run["env"].items() if "secrets." in v},
                          {"HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT", "GROQ_API_KEY"})
         self.assertEqual(job["steps"][-1]["if"].split(" && ")[0], "always()")
@@ -95,9 +98,11 @@ class WorkflowTests(unittest.TestCase):
                     ["bash", "-e", "-c", 'python() { echo "ran: $*"; }\n' + script],
                     capture_output=True, text=True, check=True,
                     env={**os.environ, "ENABLED": enabled, "DRY_RUN": dry, "REF": ref, "LLM": "",
+                         "DRIFT_TRAINING": "enabled",
                          "GITHUB_OUTPUT": str(Path(folder) / "out")})
                 self.assertIn("ran: scripts/run_agents.py", done.stdout)
                 self.assertEqual("--remote" in done.stdout, writes)
+                self.assertEqual("--start-training" in done.stdout, writes)
                 self.assertEqual((Path(folder) / "out").exists(), writes)
 
     def test_every_push_runs_the_whole_suite_without_secrets(self):

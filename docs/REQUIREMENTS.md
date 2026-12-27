@@ -25,7 +25,7 @@ December 2026. The brief takes priority over earlier suggestions in these docs.
 | Agent call log: prompt, response, latency, status | Built, off | Filled by the first real call; needs a Groq key |
 | Drift log in the Feature Store | Done, by hand | Needs the hourly run switched on |
 | Data drift and model drift | Built locally | Weak thresholds; no live errors yet |
-| Drift alerts the team and starts training | Missing | Only recommends |
+| Drift alerts the team and starts training | Built, off | Needs `DRIFT_TRAINING`; the team alert is a run warning, no message is sent |
 | CI/CD: ingestion hourly, training daily | Done | Training on drift is accepted, never sent |
 | EDA per metric | Done | |
 | SHAP or LIME | Missing | |

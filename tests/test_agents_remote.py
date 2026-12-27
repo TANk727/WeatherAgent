@@ -12,7 +12,7 @@ from unittest import mock
 
 import pandas as pd
 
-from src.agents import drift, ledger_hopsworks, notify, remote, report, scoring
+from src.agents import drift, ledger_hopsworks, notify, remote, report, scoring, training
 from src.agents.llm import Recorder
 from src.agents.store import Store
 from src.feature_store import ingestion as ing
@@ -93,7 +93,7 @@ class FreshMachineTests(unittest.TestCase):
         self.far = Hopsworks()
 
     def run_once(self, now=NOW, llm=None, store=None, bundle=None, outbox=None, actuals=None,
-                 notifier=None, resolve=None, **values):
+                 notifier=None, resolve=None, start=None, **values):
         store = store or Store()
         if outbox:
             remote.import_outbox(store, outbox)
@@ -101,6 +101,7 @@ class FreshMachineTests(unittest.TestCase):
         deps = graph.Deps(
             resolve or (lambda: (bundle, ORIGIN)), lambda: (None, None), store, sleep=quiet,
             llm=llm, actuals=actuals, notifier=notifier or notify.DryRun(),
+            start_training=start,
             restore=lambda s, moment: remote.restore(s, self.far, moment, quiet),
             sync=lambda s: ledger_hopsworks.sync(s, self.far, SimpleNamespace, quiet),
             flush=lambda s: remote.flush(s, self.far, SimpleNamespace, quiet))
@@ -108,6 +109,19 @@ class FreshMachineTests(unittest.TestCase):
         if outbox:
             remote.export_outbox(store, outbox)
         return state, deps.notifier.messages, store
+
+    def drifting(self, now, start):
+        """One run on a fresh machine whose drift check asks for training."""
+        result = {"window_end": now.date().isoformat(), "counts": {}, "scored": 0, "board": [],
+                  "coverage": {}, "model_version": 1, "retrain_recommended": True,
+                  "reasons": ["performance:us_aqi"],
+                  "checks": [{"check": "performance:us_aqi", "status": "breach", "n": 200,
+                              "value": 30.0, "threshold": 17.7},
+                             {"check": "input:uv_index", "status": "ok", "n": 300,
+                              "value": 0.1, "threshold": 1.0}]}
+        with mock.patch.object(drift, "monitor", return_value=result):
+            state, sent, _ = self.run_once(now, start=start)
+        return state, [m for m in sent if m["audience"] == "team"]
 
     def outbox(self):
         folder = tempfile.TemporaryDirectory()
@@ -387,6 +401,55 @@ class FreshMachineTests(unittest.TestCase):
                 self.assertEqual(run_agents.main([]), 0)
             self.assertIn("dry run, none sent", out.getvalue())
             self.assertFalse(any(f.exists() for f in files))
+
+    # -- drift starts training -----------------------------------------------
+    def test_drift_starts_one_training_run_and_tells_the_team_once(self):
+        starts, told, actions = [], [], []
+        for hours in (0, 1, 30, 73):
+            state, team = self.drifting(NOW + hours * HOUR, lambda: starts.append(1))
+            self.assertEqual(state["errors"], [])
+            told.append(len(team))
+            actions.append(state["drift"]["action"])
+        self.assertEqual(actions, ["training started", "training already started",
+                                   "training already started", "training started"])
+        self.assertEqual((len(starts), told), (2, [1, 0, 0, 1]))
+        rows = self.far.rows("drift_log")
+        self.assertEqual({r["action"] for r in rows if r["metric"] == "uv_index"}, {"none"})
+        self.assertEqual({r["action"] for r in rows if r["metric"] == "us_aqi"}, set(actions))
+        self.assertEqual(len(rows), len({r["drift_id"] for r in rows}))
+
+    def test_a_failed_start_is_reported_and_tried_again(self):
+        def broken():
+            raise ConnectionError("no route")
+
+        state, team = self.drifting(NOW, broken)
+        self.assertEqual(state["drift"]["action"], "training start failed")
+        self.assertEqual((len(team), state["errors"][0]["agent"]), (1, "drift"))
+        starts = []
+        state, team = self.drifting(NOW + HOUR, lambda: starts.append(1))
+        self.assertEqual((len(starts), team[0]["subject"]), (1, "Drift: training started"))
+
+    def test_without_the_switch_drift_only_recommends(self):
+        state, team = self.drifting(NOW, None)
+        self.assertEqual(state["drift"]["action"], "retraining recommended")
+        self.assertEqual(len(team), 1)
+        _, team = self.drifting(NOW + HOUR, None)
+        self.assertEqual(team, [])
+
+    def test_the_start_request(self):
+        seen = []
+
+        def opener(request, timeout):
+            seen.append(request)
+            return io.BytesIO(b"")
+
+        training.github_starter({"GITHUB_TOKEN": "t", "GITHUB_REPOSITORY": "o/r"}, opener)()
+        self.assertTrue(seen[0].full_url.endswith(
+            "/repos/o/r/actions/workflows/daily-training.yml/dispatches"))
+        body = json.loads(seen[0].data)
+        self.assertEqual((body["ref"], body["inputs"]["reason"]), ("main", "drift"))
+        with self.assertRaises(ValueError):
+            training.github_starter({})
 
     # -- live scoring ----------------------------------------------------------
     def labels(self, until):

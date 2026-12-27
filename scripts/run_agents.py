@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from src.agents import graph, llm, remote, runtime, scoring  # noqa: E402
+from src.agents import graph, llm, remote, runtime, scoring, training  # noqa: E402
 from src.agents.store import Store  # noqa: E402
 from src.config import load_settings  # noqa: E402
 
@@ -42,10 +42,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("--store", "--remote", "--offline", "--llm"):
         parser.add_argument(flag, action="store_true")
+    parser.add_argument("--start-training", action="store_true",
+                        help="with --remote, on GitHub: drift may start the training workflow")
     parser.add_argument("--outbox", type=Path, help="with --remote, for cloud machines")
     args = parser.parse_args(argv)
-    if args.outbox and not args.remote:
-        parser.error("--outbox needs --remote")
+    if (args.outbox or args.start_training) and not args.remote:
+        parser.error("--outbox and --start-training need --remote")
     settings = load_settings()
     write = args.store or args.remote
     store = Store(runtime.REMOTE_STATE if args.remote else
@@ -60,6 +62,8 @@ def main(argv: list[str] | None = None) -> int:
                                         settings.secrets())
             except llm.Unavailable as exc:  # the fixed text is enough to go on
                 _warn(f"LLM off: {exc}")
+        if args.start_training:
+            deps.start_training = training.github_starter()
         if args.remote:
             far = runtime.Hopsworks(settings)
             deps.restore, deps.sync, deps.flush, deps.actuals = (
@@ -87,7 +91,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nreport ({made['trigger']}, {made['generator']}):\n{made['text']}")
     if watched := state.get("drift"):
         print(f"\ndrift: {watched['counts']}; scored {watched['scored']} forecasts; "
-              f"retrain recommended: {watched['retrain_recommended']} {watched['reasons']}")
+              f"action: {watched['action']} {watched['reasons']}")
+        if watched["action"] != "none":
+            _warn(f"drift: {watched['action']}: {', '.join(watched['reasons'])}")
         _summary(scoring.markdown(watched["board"], watched["coverage"]))
     for call in deps.llm.calls if deps.llm else []:  # kept only in a dry run
         print(f"LLM {call['agent']} {call['model']}: {call['status']} "

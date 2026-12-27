@@ -170,7 +170,13 @@ key in `.env` and run `python scripts/run_agents.py --llm` (a dry run).
 - Error is scored only after ERA5 (6 days) or CAMS (24 h) publication. The checks
   use only the model version now in use.
 - Retraining is recommended for an error breach, or input drift in two
-  monitored days running. Nothing is dispatched, trained or promoted.
+  monitored days running. The team is told once per day and reason: a warning on
+  the run page and a `team` message, which like all others is not sent anywhere.
+- With `DRIFT_TRAINING` = `enabled` (a repository variable) it then starts Daily
+  model training, at most every 72 hours; a failed start is tried again the next
+  hour. The new model still replaces the champion only through the promotion
+  rule and `MODEL_PROMOTION`. `drift_log.action` says what was done. To switch it
+  off, delete the variable.
 - With the ledger starting empty, performance checks cannot report before the
   submission deadline for weather outputs (ERA5 delay plus 144 hours).
 
@@ -192,7 +198,7 @@ version, metric and hours ahead (1-6, 7-12, 13-18, 19-24, all) on the run page.
 
 ## Checks
 
-313 offline tests (308 passed, 5 skipped on Windows). A 7-day hourly simulation on June
+317 offline tests (312 passed, 5 skipped on Windows). A 7-day hourly simulation on June
 2026 history: 169 runs, 32,256 ledger rows, no duplicates, 6 new alerts, 36
 reminders, 8 reports, about 1.8 s a run. It tests behaviour, not accuracy: the
 served bundle was trained on those rows. One live run: about 11 s, 414 MB peak.

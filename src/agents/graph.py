@@ -23,7 +23,7 @@ from typing import Annotated, Any, Callable, TypedDict
 import pandas as pd
 from langgraph.graph import END, START, StateGraph
 
-from src.agents import alerts, drift, forecast, llm, notify, remote, report
+from src.agents import alerts, drift, forecast, llm, notify, remote, report, training
 from src.agents.store import Store
 from src.config import redact
 
@@ -58,6 +58,7 @@ class Deps:
     flush: Callable | None = None  # (store): upload new state and log rows
     llm: llm.Recorder | None = None  # wording of alerts and reports; off by default
     monitor: bool = True
+    start_training: Callable | None = None  # None: drift only recommends it
     actuals: Callable | None = None  # () -> (reference frame, source name)
     sleep: Callable = time.sleep
 
@@ -158,13 +159,24 @@ def nodes(deps: Deps) -> dict[str, Callable]:
         inputs = (None if tables is None or tables[0] is None
                   else pd.concat(tables, axis=1))
         actuals, source = deps.actuals() if deps.actuals else (None, "")
-        result = drift.monitor(
-            deps.store, inputs, drift.load(drift.REFERENCE), drift.load(drift.CONFIG),
-            state["now"], actuals, source, write=deps.write)
+        config = drift.load(drift.CONFIG)
+        result = drift.monitor(deps.store, inputs, drift.load(drift.REFERENCE), config,
+                               state["now"], actuals, source, write=deps.write)
+        action, message, error = training.respond(
+            deps.store, result, config, state["now"],
+            deps.start_training if deps.write else None)
+        update = {"drift": {**result, "action": action}}
         if deps.write:
-            deps.store.add_records("drift_log", remote.drift_rows(result, state["now"]),
-                                   "drift_id")
-        return {"drift": result}
+            deps.store.add_records(
+                "drift_log", remote.drift_rows(result, state["now"], action), "drift_id")
+        if message:
+            deps.notifier.send(*message.values())
+            message.pop("delivery_id")
+            update["messages"] = [*state.get("messages", []), message]
+        if error:
+            update["errors"] = [{"agent": "drift", "error": type(error).__name__,
+                                 "message": redact(f"{action}: {error}", deps.secrets)[:200]}]
+        return update
 
     def save(state):
         if not deps.write:

@@ -134,6 +134,7 @@ def _body(store: Store, state: dict) -> dict:
         "alerts": store.alerts(), "report": reports[-1] if reports else None,
         "drift": [{k: h[k] for k in ("window_end", "check", "status")}
                   for h in history if h["window_end"] in windows],
+        "training": store.last_record("training"),
         "run": {"changes": [{k: c[k] for k in ("change", "key", "severity")} for c in changes],
                 "errors": state.get("errors") or [], "gaps": evaluation.get("gaps", []),
                 "stale": evaluation.get("stale", True),
@@ -171,6 +172,7 @@ def snapshot(store: Store, state: dict) -> dict | None:
         old = json.loads(last["state_json"])
         if (now - pd.Timestamp(last["event_time"]) < MAX_STATE_AGE
                 and old["drift"] == body["drift"]
+                and old.get("training") == body["training"]
                 and _same_alerts(old["alerts"], body["alerts"], now)):
             return None
     result = state.get("forecast") or {}
@@ -211,6 +213,8 @@ def restore(store: Store, feature_store, now, sleep: Callable = time.sleep) -> d
             store.add_drift(window_end, [
                 {"check": d["check"], "status": d["status"]}
                 for d in body["drift"] if d["window_end"] == window_end])
+        if training := body.get("training"):
+            store.add_records("training", [training], "training_id", synced=True)
         out["snapshot"] = newest["event_time"]
     forecasts = rows_of(BY_NAME["forecast_ledger"], LEDGER_DAYS)
     store.add_forecasts(forecasts)
@@ -277,18 +281,20 @@ def _number(value) -> float:
     return float("nan") if value is None else float(value)
 
 
-def drift_rows(result: dict, now) -> list[dict]:
-    """One row per check, day and status: a daily record, plus every change."""
+def drift_rows(result: dict, now, action: str = "none") -> list[dict]:
+    """One row per check, day, status and action: a daily record, plus every
+    change. `action` applies to the checks that called for it."""
     rows = []
     for check in result["checks"]:
         kind, metric = check["check"].split(":", 1)
+        taken = action if check["check"] in result["reasons"] else "none"
+        parts = (CITY, result["window_end"], check["check"], check["status"])
         rows.append({
-            "drift_id": identity(CITY, result["window_end"], check["check"], check["status"]),
+            "drift_id": identity(*parts, *([] if taken == "none" else [taken])),
             "city": CITY, "window_end": result["window_end"], "metric": metric,
             "drift_type": TYPES[kind], "status": check["status"],
             "score": _number(check["value"]), "threshold": _number(check["threshold"]),
             "samples": int(check["n"]),
-            "action": ("retraining recommended" if check["check"] in result["reasons"]
-                       else "none"),
+            "action": taken,
             "model_version": int(result["model_version"]), **common(now, "drift agent")})
     return rows

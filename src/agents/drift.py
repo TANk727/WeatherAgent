@@ -1,4 +1,4 @@
-"""Drift Monitoring Agent. It reports; it never retrains or promotes.
+"""Drift Monitoring Agent: the checks. `training.py` acts on them.
 
 Checks over the last `window_days`:
 - missingness of the live inputs;
@@ -204,7 +204,7 @@ def performance_checks(scores: list[dict], config: dict, now) -> list[dict]:
 
 def recommend(checks: list[dict], history: list[dict], window_end: str) -> dict:
     """Retraining is suggested for a performance breach, or for input drift that
-    was also there in the previous monitored window. It is never started here."""
+    was also there in the previous monitored window."""
     previous_end = max((h["window_end"] for h in history if h["window_end"] < window_end),
                        default=None)
     before = {h["check"] for h in history

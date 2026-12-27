@@ -8,6 +8,7 @@
   "psi_quantile": 0.95,
   "max_error_ratio": 1.5,
   "max_label_age_days": 14,
+  "training_cooldown_hours": 72,
   "inputs": ["temperature_2m_d1", "relative_humidity_2m_d1", "wind_speed_10m_d1", "us_aqi", "uv_index"],
   "predictions": ["temperature_c", "relative_humidity_pct", "wind_speed_ms", "us_aqi", "uv_index"],
   "reference_error": {

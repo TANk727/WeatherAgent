@@ -20,8 +20,8 @@ CAMS 24 h).
 ## Schedule
 
 `daily-training.yml` runs after a successful "Daily history refresh", on manual
-dispatch (a dry run unless `dry_run` is unticked), or on `repository_dispatch` `drift-detected` (the Drift Agent
-only recommends it so far). Random Forest and LSTM daily; SARIMAX on Sundays. SARIMAX is never
+dispatch (a dry run unless `dry_run` is unticked), or on `repository_dispatch` `drift-detected` or a start by the Drift
+Agent, if `DRIFT_TRAINING` is on (`AGENTS.md`). Random Forest and LSTM daily; SARIMAX on Sundays. SARIMAX is never
 promoted. One run at a time, 150 minute limit, report kept 30 days.
 
 ## Dry run (26 December 2026, this laptop, all three families)

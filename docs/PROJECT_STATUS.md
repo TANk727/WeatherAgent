@@ -6,9 +6,10 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 **Next:** the hourly agent run is on `main`; `SCHEDULED_FORECASTS` was set on 27
 December (`AGENTS.md`, "Hourly run"). It creates the `forecast_scores` group when
-the first labels arrive. LLM wording is built on `feat/llm-agents`, not pushed; it
-needs a Groq key and `AGENT_LLM`. Then, from `REQUIREMENTS.md`: drift starting a
-training run; SHAP; dashboard; report. Earliest live comparison: AQI
+the first labels arrive. LLM wording and drift-started
+training are built on `feat/llm-agents`, not pushed; both stay off until
+`AGENT_LLM` (with a Groq key) and `DRIFT_TRAINING` are set. Then, from
+`REQUIREMENTS.md`: SHAP; dashboard; report. Earliest live comparison: AQI
 and UV 5 January 2027, weather 10 January (PKT).
 
 **First cloud training** (27 December, 10:45-11:10 UTC): succeeded in 25 minutes,

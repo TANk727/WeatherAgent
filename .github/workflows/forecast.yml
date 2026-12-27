@@ -39,6 +39,9 @@ jobs:
       github.event.workflow_run.event == 'workflow_dispatch'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: write  # only to start the training workflow after drift
     steps:
       - uses: actions/checkout@v7
         with:
@@ -82,6 +85,8 @@ jobs:
           if [ "$ENABLED" = "enabled" ] && [ "$DRY_RUN" != "true" ] && [ "$REF" = "refs/heads/main" ]; then
             args+=(--remote --outbox agent-outbox.json)
             echo "stored=true" >> "$GITHUB_OUTPUT"
+            # Drift may start Daily model training, at most every 72 hours.
+            if [ "$DRIFT_TRAINING" = "enabled" ]; then args+=(--start-training); fi
           fi
           # Sends the alert and report text to Groq. Off unless switched on.
           if [ "$LLM" = "enabled" ]; then args+=(--llm); fi
@@ -91,6 +96,8 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           REF: ${{ github.ref }}
           LLM: ${{ vars.AGENT_LLM }}
+          DRIFT_TRAINING: ${{ vars.DRIFT_TRAINING }}
+          GITHUB_TOKEN: ${{ vars.DRIFT_TRAINING == 'enabled' && github.token || '' }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
           HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
