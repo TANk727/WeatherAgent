@@ -33,6 +33,9 @@ it succeeded (26 December 23:17 and 27 December 00:17 UTC).
 
 **Pending verification** (as of 27 December 01:00 UTC):
 
+- Checked 27 December 00:45 UTC (read only): engineered features to 26
+  December 21:00, no gaps in the last four days, 24 horizons each, last jobs
+  succeeded; ERA5 to 20 December, CAMS to 24.
 - Daily history refresh due 03:43 UTC on 27 December (can start hours late).
   Daily training runs after it: the first run on GitHub and first real Linux
   install. It was not dispatched by hand: no `gh`, browser not signed in.
