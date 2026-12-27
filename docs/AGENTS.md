@@ -63,6 +63,8 @@ second runner, which is free for a public repository.
 | Situation | What happens |
 |---|---|
 | Ingestion late | the forecast is for the hour in which the agents run |
+| Ingestion from a fork, another branch or a pull request | ignored |
+| Run by hand from another branch | always a dry run |
 | Ingestion failed | no agent run; the next good ingestion starts one |
 | Ingestion triggered twice | the second run waits, finds the hour complete, stops |
 | Agents failed | retried by the next trigger, **Re-run jobs**, or by hand |
@@ -169,7 +171,7 @@ version, metric and hours ahead (1-6, 7-12, 13-18, 19-24, all) on the run page.
 
 ## Checks
 
-304 offline tests (300 passed, 4 skipped). A 7-day hourly simulation on June
+307 offline tests (302 passed, 5 skipped on Windows). A 7-day hourly simulation on June
 2026 history: 169 runs, 32,256 ledger rows, no duplicates, 6 new alerts, 36
 reminders, 8 reports, about 1.8 s a run. It tests behaviour, not accuracy: the
 served bundle was trained on those rows. One live run: about 11 s, 414 MB peak.

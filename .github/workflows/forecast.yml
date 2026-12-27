@@ -27,10 +27,16 @@ concurrency:
 
 jobs:
   agents:
+    # `branches: [main]` compares only the name, and a fork can have a "main"
+    # too, so the repository and the event that started ingestion are checked.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (vars.SCHEDULED_FORECASTS == 'enabled' &&
-      github.event.workflow_run.conclusion == 'success')
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.event == 'schedule' ||
+      github.event.workflow_run.event == 'workflow_dispatch'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -72,7 +78,8 @@ jobs:
         id: agents
         run: |
           args=()
-          if [ "$ENABLED" = "enabled" ] && [ "$DRY_RUN" != "true" ]; then
+          # Writing needs the switch, no dry run, and the code on main.
+          if [ "$ENABLED" = "enabled" ] && [ "$DRY_RUN" != "true" ] && [ "$REF" = "refs/heads/main" ]; then
             args+=(--remote --outbox agent-outbox.json)
             echo "stored=true" >> "$GITHUB_OUTPUT"
           fi
@@ -80,6 +87,7 @@ jobs:
         env:
           ENABLED: ${{ vars.SCHEDULED_FORECASTS }}
           DRY_RUN: ${{ inputs.dry_run }}
+          REF: ${{ github.ref }}
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
           HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
       - name: Keep unsent rows

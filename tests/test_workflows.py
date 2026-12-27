@@ -1,6 +1,9 @@
 """Structure of the GitHub Actions workflows. Skipped without PyYAML."""
 
 import importlib.util
+import os
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -57,11 +60,43 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotEqual(data["concurrency"]["group"], ingestion["concurrency"]["group"])
         job = data["jobs"]["agents"]
         self.assertIn("vars.SCHEDULED_FORECASTS == 'enabled'", job["if"])
-        self.assertIn("workflow_run.conclusion == 'success'", job["if"])
+        for needed in ("workflow_run.conclusion == 'success'",
+                       "workflow_run.head_branch == 'main'",
+                       "workflow_run.head_repository.full_name == github.repository"):
+            self.assertIn("&& github.event." + needed, job["if"])
+        # Only a timer or a dispatch may start it, never a pull request.
+        self.assertEqual(job["if"].count("workflow_run.event == "), 2)
+        self.assertNotIn("pull_request", job["if"])
         run = next(s for s in job["steps"] if s.get("id") == "agents")
-        self.assertIn('[ "$ENABLED" = "enabled" ] && [ "$DRY_RUN" != "true" ]', run["run"])
-        self.assertEqual({k for k in run["env"] if "HOPSWORKS" not in k}, {"ENABLED", "DRY_RUN"})
+        self.assertEqual({k: v for k, v in run["env"].items() if "HOPSWORKS" not in k}, {
+            "ENABLED": "${{ vars.SCHEDULED_FORECASTS }}", "DRY_RUN": "${{ inputs.dry_run }}",
+            "REF": "${{ github.ref }}"})
         self.assertEqual(job["steps"][-1]["if"].split(" && ")[0], "always()")
+
+    @unittest.skipUnless(os.name == "posix", "needs a POSIX shell")
+    def test_agents_write_only_when_enabled_on_main_without_dry_run(self):
+        import yaml
+
+        data = yaml.safe_load((ROOT / ".github" / "workflows" / "forecast.yml")
+                              .read_text(encoding="utf-8"))
+        script = next(s for s in data["jobs"]["agents"]["steps"] if s.get("id") == "agents")["run"]
+        main = "refs/heads/main"
+        for enabled, dry, ref, writes in (
+                ("enabled", "", main, True),  # after ingestion
+                ("enabled", "false", main, True),  # by hand
+                ("enabled", "true", main, False), ("", "", main, False),
+                ("", "false", main, False), ("disabled", "false", main, False),
+                ("enabled", "false", "refs/heads/other", False)):
+            with self.subTest(enabled=enabled, dry=dry, ref=ref), \
+                    tempfile.TemporaryDirectory() as folder:
+                done = subprocess.run(
+                    ["bash", "-e", "-c", 'python() { echo "ran: $*"; }\n' + script],
+                    capture_output=True, text=True, check=True,
+                    env={**os.environ, "ENABLED": enabled, "DRY_RUN": dry, "REF": ref,
+                         "GITHUB_OUTPUT": str(Path(folder) / "out")})
+                self.assertIn("ran: scripts/run_agents.py", done.stdout)
+                self.assertEqual("--remote" in done.stdout, writes)
+                self.assertEqual((Path(folder) / "out").exists(), writes)
 
     def test_every_push_runs_the_whole_suite_without_secrets(self):
         import yaml

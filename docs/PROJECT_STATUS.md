@@ -4,8 +4,8 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 ## RESUME HERE
 
-**Next:** the hourly agent run is built on branch `feat/hourly-agents`, not
-pushed. After approval: push, dry run on GitHub, set `SCHEDULED_FORECASTS`
+**Next:** the hourly agent run is on `main` but switched
+off. Next: dry run on GitHub, then set `SCHEDULED_FORECASTS`
 (`AGENTS.md`, "Hourly run"). It would create the `forecast_scores` group when the
 first labels arrive. Then, from `REQUIREMENTS.md`: LLM with call logging; drift
 starting a training run; SHAP; dashboard; report. Earliest live comparison: AQI

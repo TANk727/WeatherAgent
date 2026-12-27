@@ -1,11 +1,14 @@
 """Agent state and logs in Hopsworks, with stand-in groups and fresh machines."""
 
 import importlib.util
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from contextlib import redirect_stdout
 from types import SimpleNamespace
+from unittest import mock
 
 import pandas as pd
 
@@ -336,6 +339,34 @@ class FreshMachineTests(unittest.TestCase):
         self.far = Hopsworks()
         state, _, _ = self.run_once(midnight + pd.Timedelta(hours=9))
         self.assertEqual(state["report"]["report_id"], reports[1][2])
+
+    def test_a_new_alert_adds_a_report_to_the_daily_one(self):
+        seen = []
+        for hour, wind in enumerate((3.0, 3.0, 12.0, 12.0, 18.0)):
+            state, _, _ = self.run_once(NOW + hour * HOUR, wind_speed_ms=wind)
+            made = state["report"]
+            seen.append(made and made["trigger"])
+            if hour == 2:
+                self.assertIn("Alerts:", made["text"])
+        # Quiet daily report; new alert at hour 2; escalation at hour 4.
+        self.assertEqual(seen, ["daily", None, "new_alert", None, "new_alert"])
+
+    def test_the_command_line_dry_run_reaches_no_remote_store(self):
+        from scripts import run_agents
+        from src.agents import runtime
+
+        with tempfile.TemporaryDirectory() as folder:
+            files = [Path(folder) / name for name in ("a.db", "b.db")]
+            bundle = FakeBundle({**CALM, "wind_speed_ms": 12.0})
+            with mock.patch.multiple(
+                    runtime, STATE=files[0], REMOTE_STATE=files[1],
+                    Hopsworks=mock.Mock(side_effect=AssertionError("remote store used")),
+                    local_actuals=lambda: (pd.DataFrame(), "none"),
+                    providers=lambda *a: (lambda: (bundle, ORIGIN), lambda: (None, None))), \
+                    redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(run_agents.main([]), 0)
+            self.assertIn("dry run, none sent", out.getvalue())
+            self.assertFalse(any(f.exists() for f in files))
 
     # -- live scoring ----------------------------------------------------------
     def labels(self, until):
