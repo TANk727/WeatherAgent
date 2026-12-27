@@ -1,0 +1,23 @@
+{
+  "note": "Heuristics chosen for this project, not standards. PSI thresholds are the larger of psi_floor and the psi_quantile of window-sized PSI between 2024 and 2025. reference_error is the champion family's pooled 2025 validation error (docs/MODEL_COMPARISON.md); it is optimistic because families were chosen on it.",
+  "window_days": 14,
+  "min_samples": 288,
+  "performance_min_samples": 144,
+  "max_missing_share": 0.1,
+  "psi_floor": 0.25,
+  "psi_quantile": 0.95,
+  "max_error_ratio": 1.5,
+  "max_label_age_days": 14,
+  "inputs": ["temperature_2m_d1", "relative_humidity_2m_d1", "wind_speed_10m_d1", "us_aqi", "uv_index"],
+  "predictions": ["temperature_c", "relative_humidity_pct", "wind_speed_ms", "us_aqi", "uv_index"],
+  "reference_error": {
+    "temperature_c": 1.042,
+    "relative_humidity_pct": 6.13,
+    "wind_speed_ms": 0.747,
+    "wind_direction_deg": 16.4,
+    "us_aqi": 11.79,
+    "uv_index": 0.240,
+    "rain_probability": 0.034,
+    "rainfall_mm": 0.031
+  }
+}

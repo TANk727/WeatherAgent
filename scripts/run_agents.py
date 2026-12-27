@@ -35,7 +35,9 @@ def main(argv: list[str] | None = None) -> int:
         llm = report.groq_client(settings) if args.llm else None
         sync = (lambda s: runtime.sync_ledger(s, settings)) if args.remote else None
         deps = graph.Deps(*runtime.providers(settings, args.offline), store, write=write,
-                          sync=sync, llm=llm, secrets=settings.secrets())
+                          sync=sync, llm=llm, secrets=settings.secrets(),
+                          actuals=(lambda: runtime.remote_actuals(settings)) if args.remote
+                          else runtime.local_actuals)
         state = graph.run(deps)
     finally:
         store.close()
@@ -48,6 +50,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  [{message['audience']}] {message['subject']}")
     if made := state.get("report"):
         print(f"\nreport ({made['trigger']}, {made['generator']}):\n{made['text']}")
+    if watched := state.get("drift"):
+        print(f"\ndrift: {watched['counts']}; scored {watched['scored']} forecasts; "
+              f"retrain recommended: {watched['retrain_recommended']} {watched['reasons']}")
     for error in state["errors"]:
         print(f"ERROR {error['agent']}: {error['error']}: {error['message']}")
     return 1 if state["errors"] else 0
