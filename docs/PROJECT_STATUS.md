@@ -4,10 +4,10 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 ## RESUME HERE
 
-**Next:** review the Phase 6C integration fixes (committed locally), then decide
-on commit, push and a manual dry run (`TRAINING.md`). Keep `MODEL_PROMOTION`
-off: the 2025 replay supports it only weakly. Earliest live comparison: AQI and
-UV 5 January 2027, weather targets 10 January (Pakistan time).
+**Next:** review branch `dev/agents` (agents, local commits, **not pushed**;
+`AGENTS.md`), then decide on merge and push. Then: check the first cloud
+training run, and the dashboard (not started). Keep `MODEL_PROMOTION` off.
+Earliest live comparison: AQI and UV 5 January 2027, weather 10 January (PKT).
 
 **Done:** phases 1 to 6B. The champion bundle `20261226T1900Z` (no holdout
 score) and, separately, the SARIMAX challengers are version 1 in the Model
@@ -28,21 +28,19 @@ Registry (`MODEL_REGISTRY.md`).
 Do not tune on 2026 or change the frozen files. Rainfall outputs are
 experimental and unsuitable for warnings.
 
-**Deployment:** `origin/main` = `f59e358`, pushed 26 December; local commits are
-ahead. Live run on `f59e358` succeeded (26 December 20:17 UTC). Last history
-refresh succeeded 26 December 10:35 UTC (ERA5 to 20 December, CAMS to 24).
+**Deployment:** `origin/main` = `36c8515`, pushed 26 December UTC. Live runs on
+it succeeded (26 December 23:17 and 27 December 00:17 UTC).
 
-**Pending verification** (as of 26 December 21:30 UTC):
+**Pending verification** (as of 27 December 01:00 UTC):
 
-- Feature gap repaired (26 December 21:48 UTC): 26,182 issue hours and 628,368
-  horizon rows to 26 December 21:00, no gaps or duplicates. GitHub still runs
-  the old code, which passes on a failed upload until the fix is pushed.
-- Daily history refresh due 03:43 UTC on 27 December.
-- Daily training has never run on GitHub; Linux installation was checked from
-  package index metadata only.
+- Daily history refresh due 03:43 UTC on 27 December (can start hours late).
+  Daily training runs after it: the first run on GitHub and first real Linux
+  install. It was not dispatched by hand: no `gh`, browser not signed in.
+- The `forecast_ledger` group, remote ledger sync, the Forecast workflow and
+  the Groq wording have never run against the real services.
+- Agent packages have Linux wheels (index metadata only).
 - The frozen-file check hashes exact bytes: a fresh Windows checkout would
-  probably fail it through line-ending conversion. A `.gitattributes` rule for
-  `scripts/evaluate_2026.py` is not yet added or tested.
+  probably fail it through line-ending conversion.
 
 **Blockers:** none.
 
@@ -66,7 +64,9 @@ refresh succeeded 26 December 10:35 UTC (ERA5 to 20 December, CAMS to 24).
 | 6A. Champion refit and local inference | Done locally (`INFERENCE.md`) |
 | 6B. Hopsworks Model Registry | Done and verified (`MODEL_REGISTRY.md`) |
 | 6C. Daily training and promotion | Built, dry run only; not pushed, promotion off (`TRAINING.md`) |
-| Scheduled inference, monitoring, agents, dashboard | Not started |
+| 7. Agents: forecast, alerts, report, drift | Built locally, branch `dev/agents` (`AGENTS.md`) |
+| Scheduled inference | Workflow written, disabled |
+| Dashboard, deployment | Not started |
 
 ## Remote resources
 
@@ -94,6 +94,7 @@ local runs and workflow runs; 29 rows on 26 December 2026).
 - Features use forecasts and delayed CAMS; no observed weather history.
 - CAMS `available_at` is an estimate (hour + 24 h); publication is unverified.
 - Station, forecast input, ledger, agent and drift groups are not created.
+- Agent state is a local file; a cloud runner would lose alert and report state.
 - AQICN data must not be uploaded without the provider's permission.
 - Compute use is not observable: the used-quota counter still reads 0.
 - Delays for `best_match` and `ecmwf_ifs025` forecasts are unmeasured.

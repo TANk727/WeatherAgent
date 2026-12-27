@@ -5,7 +5,7 @@
   "severities": ["advisory", "warning", "severe"],
   "min_coverage": 0.9,
   "stale_after_hours": 2,
-  "remind_after_hours": 12,
+  "remind_after_hours": 24,
   "hazards": {
     "air_quality": {
       "metric": "us_aqi",

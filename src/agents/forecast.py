@@ -31,6 +31,7 @@ def ledger_rows(result: dict, bundle, origin: dict, now: pd.Timestamp) -> list[d
     """One row per value that exists. Unavailable values are not recorded, so a
     later run in the same hour can still add them."""
     issued = pd.Timestamp(result["issue_time"])
+    now = now.floor("s")  # one timestamp format, so pending rows can be uploaded together
     version = int(origin["registry_version"])
     source = f"{result['provenance']['inputs']}; bundle from {origin['source']}"
     rows = []

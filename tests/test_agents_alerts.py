@@ -75,7 +75,10 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual({c["change"] for c in changes}, {"new"})
         _, stored, changes = run(result, stored)
         self.assertEqual(changes, [])
-        later = NOW + pd.Timedelta(hours=13)
+        half = NOW + pd.Timedelta(hours=13)  # renews the alert, too soon to repeat it
+        _, stored, changes = run(forecast(half, wind_speed_ms=12.0), stored, half)
+        self.assertEqual(changes, [])
+        later = NOW + pd.Timedelta(hours=25)
         _, _, changes = run(forecast(later, wind_speed_ms=12.0), stored, later)
         self.assertEqual({c["change"] for c in changes}, {"reminder"})
 
