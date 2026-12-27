@@ -13,11 +13,38 @@ The `forecast_ledger` group was created that day with one manual upload.
 
 LangGraph, one typed `AgentState` (`src/agents/graph.py`):
 
-    forecast -> ledger -> alerts -> report -> notify -> drift
+    restore -> forecast -> ledger -> alerts -> report -> notify -> drift -> save
 
 A failing node is recorded in `errors` and the event log; later nodes still
 run. Local state is one SQLite file, `data/processed/agents/agent_state.db`
 (ledger, scores, alerts, reports, events, drift history).
+
+## State and logs in Hopsworks
+
+Checked against the real project on 27 December 2026: the 02:53 UTC run created
+`agent_state` (1 row) and `drift_log` (23 rows), read back equal to the local
+rows, in 4 minutes (two upload jobs). A second run in the same hour, from an
+empty local file, restored the active UV alert, repeated no alert or report and
+stored nothing, in 36 seconds. Not yet seen for real: a new hour, a changed or
+resolved alert, a failure. `agent_call_log` appears with the first LLM call.
+
+| Group (offline, version 1) | One row per | Key |
+|---|---|---|
+| `agent_state` | agent run: active alerts, last report, drift breaches, errors | `state_id` |
+| `agent_call_log` | LLM call: prompt, response, latency, status | `call_id` |
+| `drift_log` | drift check, day and status: score, threshold, action | `drift_id` |
+
+- A cloud machine starts empty. `restore` loads the newest snapshot (up to 7
+  days old) and 22 days of ledger; `save` uploads new rows and reads them back.
+- If the state cannot be read it is unknown, not empty: the run still forecasts
+  but sends no alert or report and saves no state.
+- If a save fails on a cloud machine, that run's new state is lost and the next
+  run continues from the previous snapshot, so an alert may repeat.
+- LLM status is `ok`, `failed` or `rejected` (text not used). Text is cut at
+  8,000 characters and known secrets are removed.
+- `--remote` uses its own local file, `remote_state.db`.
+- Per-node run events (latency, errors) stay local; a run's errors are in the
+  snapshot. Actual values and scores are recomputed, not stored.
 
 ## Forecast Agent and ledger
 
@@ -93,7 +120,7 @@ Groq when used.
 
 ## Checks
 
-280 offline tests (276 passed, 4 skipped). A 7-day hourly simulation on June
+290 offline tests (286 passed, 4 skipped). A 7-day hourly simulation on June
 2026 history: 169 runs, 32,256 ledger rows, no duplicates, 6 new alerts, 36
 reminders, 8 reports, about 1.8 s a run. It tests behaviour, not accuracy: the
 served bundle was trained on those rows. One live run: about 11 s, 414 MB peak.

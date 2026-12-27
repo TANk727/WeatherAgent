@@ -92,18 +92,28 @@ GROUPS = (
          "predicted": "double", "unit": "string", "status": "string"},
         "Every forecast, with its model version and availability",
     ),
+    # The agents' memory and logs, all append-only. See src/agents/remote.py.
     FeatureGroup(
-        "agent_events", 1, ("event_id",),
-        {"event_id": "string", "agent": "string", "action": "string",
-         "status": "string", "latency_ms": "int", "error_type": "string",
-         "error_message": "string"},
-        "Agent call and failure logs (status distinguishes them)",
+        "agent_state", 1, ("state_id",),
+        {"state_id": "string", "city": "string", "forecast_status": "string",
+         "active_alerts": "int", "changes": "int", "errors": "int",
+         "report_id": "string", "state_json": "string"},
+        "One snapshot per agent run: alerts, last report, drift breaches, errors",
     ),
     FeatureGroup(
-        "drift_metrics", 1, ("model_version", "feature", "metric", "event_time"),
-        {"model_version": "int", "feature": "string", "metric": "string",
-         "value": "double", "threshold": "double", "breached": "boolean"},
-        "Drift logs; event_time is the end of the window",
+        "agent_call_log", 1, ("call_id",),
+        {"call_id": "string", "agent": "string", "model": "string", "prompt": "string",
+         "response": "string", "status": "string", "latency_ms": "int",
+         "error_type": "string", "error_message": "string"},
+        "Every LLM call; status failed or rejected forms the failure log",
+    ),
+    FeatureGroup(
+        "drift_log", 1, ("drift_id",),
+        {"drift_id": "string", "city": "string", "window_end": "string",
+         "metric": "string", "drift_type": "string", "status": "string",
+         "score": "double", "threshold": "double", "samples": "int",
+         "action": "string", "model_version": "int"},
+        "Drift check results per day and every change of status, with the action",
     ),
 )
 BY_NAME = {group.name: group for group in GROUPS}

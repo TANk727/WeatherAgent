@@ -4,8 +4,9 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 ## RESUME HERE
 
-**Next:** close the gaps in `REQUIREMENTS.md`, in this order: agent state, call
-log and drift log in Hopsworks; hourly agent schedule; LLM with call logging;
+**Next:** agent state and the drift log work in Hopsworks; the LLM call log is
+built but unused (`AGENTS.md`). Then, from `REQUIREMENTS.md`: hourly agent
+schedule (check free-tier job limits first); LLM with call logging;
 drift starting a training run; SHAP; dashboard; report. Check the first cloud
 training run. Earliest live comparison: AQI and UV 5 January 2027, weather 10
 January (PKT).

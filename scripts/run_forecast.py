@@ -40,11 +40,11 @@ def main(argv: list[str] | None = None) -> int:
     if not (args.store or args.remote):
         print("dry run: nothing written")
         return 0
-    store = Store(runtime.STATE)
+    store = Store(runtime.REMOTE_STATE if args.remote else runtime.STATE)
     try:
         print("local ledger:", json.dumps(store.add_forecasts(result["rows"])))
         if args.remote:
-            print("remote ledger:", json.dumps(runtime.sync_ledger(store, settings)))
+            print("remote ledger:", json.dumps(runtime.Hopsworks(settings).sync_ledger(store)))
     except Exception as exc:  # rows stay pending for the next run
         print(f"FAIL: ledger: {type(exc).__name__}: {redact(str(exc), settings.secrets())[:200]}")
         return 1

@@ -127,8 +127,9 @@ Every group has `event_time`, `available_at`, `available_at_estimated`,
 | `engineered_issue_features` | city, feature_set | issue time |
 | `engineered_horizon_features` | city, feature_set, horizon_h | issue time |
 | `forecast_ledger` | forecast_id | issue time |
-| `agent_events` | event_id | call time |
-| `drift_metrics` | model_version, feature, metric | window end |
+| `agent_state` | state_id | run time |
+| `agent_call_log` | call_id | call time |
+| `drift_log` | drift_id | check time |
 
 - **Versioning:** state the version explicitly (leaving it out creates a new
   one). Bump it for any change of meaning, unit or key.

@@ -158,6 +158,10 @@ def polish(body: str, client: Callable[[str], str]) -> tuple[str, str]:
     return text, "llm"
 
 
+SYSTEM = ("Reword this weather report in plain English. Add no facts and no "
+          "numbers. Keep every alert. Do not reassure.")
+
+
 def groq_client(settings: Settings, model: str | None = None,
                 opener: Callable = urllib.request.urlopen) -> Callable[[str], str]:
     """Optional. Needs GROQ_API_KEY and GROQ_MODEL; the model is not assumed."""
@@ -169,9 +173,7 @@ def groq_client(settings: Settings, model: str | None = None,
         request = urllib.request.Request(
             "https://api.groq.com/openai/v1/chat/completions",
             data=json.dumps({"model": model, "temperature": 0.2, "messages": [
-                {"role": "system", "content":
-                    "Reword this weather report in plain English. Add no facts and no "
-                    "numbers. Keep every alert. Do not reassure."},
+                {"role": "system", "content": SYSTEM},
                 {"role": "user", "content": body}]}).encode(),
             headers={"Authorization": f"Bearer {settings.groq_api_key}",
                      "Content-Type": "application/json", "User-Agent": "agentweather"})

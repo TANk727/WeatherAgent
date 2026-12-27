@@ -12,7 +12,6 @@ never reported as either drift or health.
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 
 import numpy as np
@@ -138,35 +137,37 @@ def score(ledger: list[dict], actuals: pd.DataFrame, now, source: str) -> list[d
     forecasts stay unscored.
     """
     now = pd.Timestamp(now)
-    rows = []
-    for row in ledger:
-        when = pd.Timestamp(row["target_time"])
-        issued = pd.Timestamp(row["available_at"])
-        # A forecast made after its own hour is not a forecast.
-        if when not in actuals.index or issued >= when:
-            continue
-        metric, predicted = row["metric"], row["predicted"]
+    if not ledger or actuals.empty:
+        return []
+    table = pd.DataFrame(ledger)
+    when = pd.DatetimeIndex(pd.to_datetime(table["target_time"], utc=True, format="ISO8601"))
+    made = pd.DatetimeIndex(pd.to_datetime(table["available_at"], utc=True, format="ISO8601"))
+    early = made < when  # one made after its own hour is not a forecast
+    speed = (actuals["wind_speed_ms"].reindex(when).to_numpy("float64")
+             if "wind_speed_ms" in actuals else np.full(len(table), np.nan))
+    actual, error = np.full(len(table), np.nan), np.full(len(table), np.nan)
+    predicted = table["predicted"].to_numpy("float64")
+    for metric in table["metric"].unique():
         column = {"rainfall_mm": "precipitation_mm",
                   "rain_probability": "precipitation_mm"}.get(metric, metric)
-        if column not in actuals.columns or not actuals.at[when, f"{column}_available_at"] <= now:
+        if column not in actuals.columns:
             continue
-        actual = float(actuals.at[when, column])
-        if not math.isfinite(actual):
-            continue
+        readable = actuals[f"{column}_available_at"].reindex(when) <= now
+        use = (table["metric"] == metric).to_numpy() & early & readable.to_numpy()
+        value = actuals[column].reindex(when).to_numpy("float64")
         if metric == "rain_probability":
-            actual = float(actual >= WET_MM)
-            error = (predicted - actual) ** 2
+            value = np.where(np.isnan(value), np.nan, value >= WET_MM)
+            gap = (predicted - value) ** 2
         elif metric == "wind_direction_deg":
-            if not actuals.at[when, "wind_speed_ms"] >= MIN_WIND_FOR_DIRECTION:
-                continue
-            error = abs((predicted - actual + 180) % 360 - 180)
+            use &= speed >= MIN_WIND_FOR_DIRECTION
+            gap = np.abs((predicted - value + 180) % 360 - 180)
         else:
-            error = abs(predicted - actual)
-        rows.append({"forecast_id": row["forecast_id"], "metric": metric,
-                     "horizon_h": row["horizon_h"], "target_time": row["target_time"],
-                     "predicted": predicted, "actual": actual, "error": float(error),
-                     "actual_source": source, "scored_at": now.isoformat()})
-    return rows
+            gap = np.abs(predicted - value)
+        actual[use], error[use] = value[use], gap[use]
+    keep = np.isfinite(error)
+    out = table.loc[keep, ["forecast_id", "metric", "horizon_h", "target_time", "predicted"]]
+    return out.assign(actual=actual[keep], error=error[keep], actual_source=source,
+                      scored_at=now.isoformat()).to_dict("records")
 
 
 def performance_checks(scores: list[dict], config: dict, now) -> list[dict]:
@@ -209,10 +210,17 @@ def monitor(store, inputs: pd.DataFrame | None, reference: dict, config: dict, n
     now = pd.Timestamp(now)
     since = (now - pd.Timedelta(days=60)).isoformat()
     ledger = store.ledger("target_time >= ?", (since,))
-    fresh = [] if actuals is None else score(ledger, actuals, now, source)
+    # Only the model now in use: a new champion must not inherit old errors.
+    version = ledger[-1]["model_version"] if ledger else 0
+    ledger = [r for r in ledger if r["model_version"] == version]
+    scored = {r["forecast_id"]: r for r in store.scores(since)}
+    open_rows = [r for r in ledger if r["forecast_id"] not in scored]
+    fresh = [] if actuals is None else score(open_rows, actuals, now, source)
     if write:
         store.add_scores(fresh)
-    known = {r["forecast_id"]: r for r in [*fresh, *store.scores(since)]}
+    current = {r["forecast_id"] for r in ledger}
+    known = {i: r for i, r in scored.items() if i in current}
+    known |= {r["forecast_id"]: r for r in fresh}
     checks = (input_checks(inputs, reference, config, now)
               + prediction_checks(ledger, reference, config, now)
               + performance_checks(list(known.values()), config, now))
@@ -223,4 +231,4 @@ def monitor(store, inputs: pd.DataFrame | None, reference: dict, config: dict, n
     counts = {s: sum(c["status"] == s for c in checks)
               for s in ("ok", "breach", "insufficient_evidence")}
     return {"window_end": window_end, "counts": counts, "checks": checks,
-            "scored": len(fresh), **advice}
+            "scored": len(fresh), "model_version": version, **advice}

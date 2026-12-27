@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.agents import ledger_hopsworks
+from src.agents import ledger_hopsworks, remote
 from src.agents.store import Store
 from src.config import Settings
 from src.feature_store import connection
@@ -20,6 +20,8 @@ BUNDLES = ROOT / "models" / "production"
 CACHE = ROOT / "models" / "champion_cache"
 PINS = ROOT / "docs" / "model_registry.json"
 STATE = ROOT / "data" / "processed" / "agents" / "agent_state.db"
+# Runs that use Hopsworks keep their own file, so local trials never mix in.
+REMOTE_STATE = STATE.with_name("remote_state.db")
 
 
 def providers(settings: Settings, offline: bool = False):
@@ -51,9 +53,8 @@ def local_actuals():
     return _actuals(frames), "local ERA5 and CAMS files"
 
 
-def remote_actuals(settings: Settings, days: int = 60):
+def remote_actuals(store, days: int = 60):
     """The same from the Hopsworks reference groups. Read only."""
-    store = connection.connect(settings).get_feature_store()
     since = (pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=days)).to_pydatetime()
     frames = []
     for dataset in ing.DATASETS:
@@ -76,8 +77,32 @@ def _actuals(frames: list) -> pd.DataFrame:
     return pd.concat(parts, axis=1) if parts else pd.DataFrame()
 
 
-def sync_ledger(store: Store, settings: Settings) -> dict:
-    project = connection.connect(settings)
-    from hsfs.feature import Feature
+class Hopsworks:
+    """The remote side of one run, connected on first use."""
 
-    return ledger_hopsworks.sync(store, project.get_feature_store(), Feature)
+    def __init__(self, settings: Settings):
+        self.settings, self._store = settings, None
+
+    @property
+    def store(self):
+        if self._store is None:
+            self._store = connection.connect(self.settings).get_feature_store()
+        return self._store
+
+    @staticmethod
+    def _feature():
+        from hsfs.feature import Feature
+
+        return Feature
+
+    def restore(self, local: Store, now) -> dict:
+        return remote.restore(local, self.store, now)
+
+    def sync_ledger(self, local: Store) -> dict:
+        return ledger_hopsworks.sync(local, self.store, self._feature())
+
+    def flush(self, local: Store) -> dict:
+        return remote.flush(local, self.store, self._feature())
+
+    def actuals(self):
+        return remote_actuals(self.store)

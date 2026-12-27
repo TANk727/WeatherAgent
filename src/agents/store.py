@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS alerts (key PRIMARY KEY, record);
 CREATE TABLE IF NOT EXISTS reports (report_id PRIMARY KEY, created_at, record);
 CREATE TABLE IF NOT EXISTS events (
     agent, action, status, latency_ms, error_type, error_message, event_time);
+CREATE TABLE IF NOT EXISTS records (kind, id, event_time, record,
+    synced INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (kind, id));
 CREATE TABLE IF NOT EXISTS drift (window_end, check_name, record,
     PRIMARY KEY (window_end, check_name));
 """
@@ -107,6 +109,35 @@ class Store:
             self.db.executemany(
                 "INSERT OR REPLACE INTO alerts VALUES (?, ?)",
                 [(k, json.dumps(v)) for k, v in records.items()])
+
+    def replace_alerts(self, records: dict[str, dict]) -> None:
+        with self.db:
+            self.db.execute("DELETE FROM alerts")
+            self.db.executemany("INSERT INTO alerts VALUES (?, ?)",
+                                [(k, json.dumps(v)) for k, v in records.items()])
+
+    # -- rows of the remote logs (append-only, with their own outbox) ---------
+    def add_records(self, kind: str, rows: list[dict], key: str, synced: bool = False) -> int:
+        with self.db:
+            return sum(self.db.execute(
+                "INSERT OR IGNORE INTO records VALUES (?, ?, ?, ?, ?)",
+                (kind, row[key], row["event_time"], json.dumps(row), int(synced))).rowcount
+                for row in rows)
+
+    def pending_records(self, kind: str) -> list[dict]:
+        return [json.loads(r["record"]) for r in self.db.execute(
+            "SELECT record FROM records WHERE kind = ? AND synced = 0 ORDER BY event_time",
+            (kind,))]
+
+    def last_record(self, kind: str) -> dict | None:
+        row = self.db.execute("SELECT record FROM records WHERE kind = ? "
+                              "ORDER BY event_time DESC LIMIT 1", (kind,)).fetchone()
+        return json.loads(row["record"]) if row else None
+
+    def mark_records(self, kind: str, ids: list[str]) -> None:
+        with self.db:
+            self.db.executemany("UPDATE records SET synced = 1 WHERE kind = ? AND id = ?",
+                                [(kind, i) for i in ids])
 
     def add_report(self, report: dict) -> bool:
         with self.db:

@@ -11,11 +11,9 @@ from __future__ import annotations
 import time
 from typing import Callable
 
-import pandas as pd
-
-from src.agents.store import LEDGER_COLUMNS, Store
+from src.agents import remote
+from src.agents.store import Store
 from src.feature_store import ingestion as ing
-from src.feature_store import jobs
 from src.feature_store import weather_reference as wr
 from src.feature_store.schemas import BY_NAME
 
@@ -34,41 +32,16 @@ DESCRIPTIONS = {
 }
 
 
-def to_frame(rows: list[dict]) -> pd.DataFrame:
-    frame = wr.to_frame([{k: row[k] for k in LEDGER_COLUMNS} for row in rows], GROUP)
-    for name, kind in GROUP.schema.items():
-        if kind == "int":
-            frame[name] = frame[name].astype("int32")
-        elif kind == "boolean":
-            frame[name] = frame[name].astype(bool)
-    return frame
-
-
 def sync(store: Store, feature_store, feature_class, sleep: Callable = time.sleep) -> dict:
-    """Upload pending local rows. Raises on failure; nothing is then marked."""
+    """Upload pending local rows. Raises unless every row was read back."""
     pending = store.pending()
     if not pending:
         return {"pending": 0, "inserted": 0, "already_stored": 0, "confirmed": 0}
-    group, existed = wr.get_or_create_group(
-        feature_store, feature_class, GROUP, DESCRIPTION, DESCRIPTIONS)
-    jobs.recover(group, existed, sleep)
-    since = min(pd.Timestamp(row["event_time"]) for row in pending).to_pydatetime()
-
-    def stored_ids() -> set[str]:
-        return {r["forecast_id"] for r in ing.read_remote(group, True, sleep, since=since)}
-
-    known = ({r["forecast_id"] for r in ing.read_remote(group, existed, sleep, since=since)}
-             if existed else set())
-    new = [row for row in pending if row["forecast_id"] not in known]
-    if new:
-        options = {k: dict(v) for k, v in wr.WRITE_OPTIONS.items()}
-        jobs.insert(group, to_frame(new), options, sleep,
-                    lambda: {r["forecast_id"] for r in new} <= stored_ids())
-        known = stored_ids()
-    confirmed = [r["forecast_id"] for r in pending if r["forecast_id"] in known]
+    confirmed, inserted = remote.upload(
+        pending, GROUP, feature_store, feature_class, DESCRIPTION, DESCRIPTIONS, sleep)
     store.mark_synced(confirmed)
     if len(confirmed) != len(pending):
         raise ing.IngestionError(
             f"incomplete upload: {len(pending) - len(confirmed)} ledger rows not verified")
-    return {"pending": len(pending), "inserted": len(new),
-            "already_stored": len(pending) - len(new), "confirmed": len(confirmed)}
+    return {"pending": len(pending), "inserted": inserted,
+            "already_stored": len(pending) - inserted, "confirmed": len(confirmed)}

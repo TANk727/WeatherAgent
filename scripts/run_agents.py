@@ -3,7 +3,7 @@
     python scripts/run_agents.py                 # dry run: nothing is stored or sent
     python scripts/run_agents.py --store         # keep ledger, alert state, reports
     python scripts/run_agents.py --offline       # last verified or pinned bundle
-    python scripts/run_agents.py --remote        # also sync the ledger to Hopsworks
+    python scripts/run_agents.py --remote        # keep state, ledger and logs in Hopsworks
     python scripts/run_agents.py --llm           # reword the report with Groq
 
 Notifications are always a dry run. Exit codes: 0 done, 1 a step failed.
@@ -12,13 +12,14 @@ Notifications are always a dry run. Exit codes: 0 done, 1 a step failed.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from src.agents import graph, report, runtime  # noqa: E402
+from src.agents import graph, llm, report, runtime  # noqa: E402
 from src.agents.store import Store  # noqa: E402
 from src.config import load_settings  # noqa: E402
 
@@ -30,14 +31,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     settings = load_settings()
     write = args.store or args.remote
-    store = Store(runtime.STATE if write else ":memory:")
+    store = Store(runtime.REMOTE_STATE if args.remote else
+                  runtime.STATE if write else ":memory:")
     try:
-        llm = report.groq_client(settings) if args.llm else None
-        sync = (lambda s: runtime.sync_ledger(s, settings)) if args.remote else None
         deps = graph.Deps(*runtime.providers(settings, args.offline), store, write=write,
-                          sync=sync, llm=llm, secrets=settings.secrets(),
-                          actuals=(lambda: runtime.remote_actuals(settings)) if args.remote
-                          else runtime.local_actuals)
+                          secrets=settings.secrets(), actuals=runtime.local_actuals)
+        if args.llm:
+            deps.llm = llm.Recorder(report.groq_client(settings), "weather_report",
+                                    os.environ["GROQ_MODEL"], report.SYSTEM, settings.secrets())
+        if args.remote:
+            far = runtime.Hopsworks(settings)
+            deps.restore, deps.sync, deps.flush, deps.actuals = (
+                far.restore, far.sync_ledger, far.flush, far.actuals)
         state = graph.run(deps)
     finally:
         store.close()
