@@ -6,9 +6,9 @@ Updated 27 December 2026. Submission deadline: 5 January 2027.
 
 **Next:** the agents run hourly; the first real run succeeded on 27 December at
 15:21 UTC (`AGENTS.md`, "Hourly run"). They create the `forecast_scores` group when
-the first labels arrive. LLM wording is on (`AGENT_LLM`); its first
-report was rejected and the instructions were fixed, so check that the next one
-passes. Drift-started training has never run; keep `DRIFT_TRAINING` unset until a
+the first labels arrive. LLM wording is on (`AGENT_LLM`); the
+alerts pass, but the first two reports were rejected over one word. That rule is
+gone; check that the next report passes. Drift-started training has never run; keep `DRIFT_TRAINING` unset until a
 few LLM runs have gone well. Then, from
 `REQUIREMENTS.md`: report. SHAP (`EXPLANATIONS.md`) and
 the dashboard (`DASHBOARD.md`) are on `main`; the dashboard is live at

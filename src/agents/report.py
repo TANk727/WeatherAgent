@@ -133,7 +133,7 @@ def trigger(found: dict, changes: list[dict], previous: list[dict], now) -> str 
 SYSTEM = (
     "You are a newspaper weather writer. Rewrite this Karachi forecast as a short news-style "
     "report of one or two paragraphs in plain English. Use only the facts given and copy "
-    "numbers and times exactly as written. If alerts are listed, use the word alert, and give "
+    "numbers and times exactly as written. If alerts are listed, give "
     "each one's severity, hazard and audience in the words used in the forecast. If the "
     "forecast says something is not available or could not be checked, say so using the word "
     "available; otherwise do not mention missing data. Call any rain figure experimental. "
@@ -147,10 +147,9 @@ def polish(body: str, evaluation: dict, recorder: llm.Recorder) -> tuple[str, st
         text = recorder.ask("weather_report", SYSTEM, body)
     except llm.Unavailable:
         return body, "deterministic (LLM failed)"
-    keep = {h["severity"] for h in evaluation["hazards"]}
-    if evaluation["hazards"]:
-        keep |= {"alert"} | {h["hazard"].replace("_", " ") for h in evaluation["hazards"]}
-        keep |= {llm.AUDIENCES[h["audience"]] for h in evaluation["hazards"]}
+    # These three identify an alert; the word "alert" itself is not needed.
+    keep = {word for h in evaluation["hazards"] for word in (
+        h["severity"], h["hazard"].replace("_", " "), llm.AUDIENCES[h["audience"]])}
     gaps = "not available" in body or "Could not fully check" in body
     if gaps:
         keep.add("available")

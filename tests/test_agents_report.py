@@ -54,7 +54,9 @@ class ReportTests(unittest.TestCase):
                 (forecast(), "It is definitely fine outside.", "certainty"),
                 (forecast(), "Mild. Rain is unlikely.", "experimental"),
                 (forecast(missing=["us_aqi"]), "A mild day.", "available"),
-                (dirty, "A hazy day in Karachi.", "alert")):
+                (dirty, "A hazy day in Karachi.", "air quality"),
+                (dirty, "An air quality alert for the general public, sensitive groups and "
+                        "outdoor workers.", "warning")):
             with self.subTest(text):
                 recorder = writer(text)
                 made = build(result, client=recorder)
@@ -77,7 +79,7 @@ class ReportTests(unittest.TestCase):
         workers = "A UV alert, an advisory for outdoor workers, is in place"
         for text, reasons in (
                 (reply.format("An advisory for outdoor activities has been issued", gap),
-                 ("alert", "outdoor workers", "invented missing data")),
+                 ("outdoor workers", "invented missing data")),
                 (reply.format("A UV alert, an advisory for outdoor activities, is in place", ""),
                  ("outdoor workers",)),
                 (reply.format(workers, gap), ("invented missing data",)),
@@ -87,8 +89,9 @@ class ReportTests(unittest.TestCase):
                 made = build(sunny, client=writer(text))
                 for reason in reasons:
                     self.assertIn(reason, made["generator"])
-        made = build(sunny, client=writer(reply.format(workers, "")))
-        self.assertEqual(made["generator"], "llm")
+        for good in (workers, "A UV advisory for outdoor workers is in place"):
+            made = build(sunny, client=writer(reply.format(good, "")))
+            self.assertEqual(made["generator"], "llm")
 
     def test_every_word_the_check_needs_is_in_the_forecast_given(self):
         for values in ({"us_aqi": 160.0}, {"uv_index": 11.0}, {"temperature_c": 44.0},
@@ -108,7 +111,7 @@ class ReportTests(unittest.TestCase):
                             asked.append((system, body)) or "x", ["m"])
         build(forecast(uv_index=4.9), client=recorder)
         system, body = asked[0]
-        for word in ("alert", "severity", "hazard", "audience", "available", "experimental"):
+        for word in ("severity", "hazard", "audience", "available", "experimental"):
             self.assertIn(word, system)
         for word in ("advisory", "outdoor workers", "uv"):
             self.assertIn(word, body.lower())

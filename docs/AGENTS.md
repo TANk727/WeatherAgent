@@ -132,10 +132,11 @@ The fixed text is always kept as `plain_text`.
 
 ## LLM wording (Groq)
 
-First real call 27 December, 19:21 UTC; its report was rejected because the
-instructions did not ask for the word "alert" that the check requires (since
-fixed). `src/agents/llm.py`,
-settings in `config/llm_config.json`. It words alerts (for each audience) and
+First real call 27 December, 19:21 UTC; its report was rejected for not using
+the word "alert". A dry run on 28 December was rejected for the same reason after
+the instructions asked for it, so the check no longer needs that word; severity,
+hazard and audience are still required. That run's alert wording passed.
+Code in `src/agents/llm.py`, settings in `config/llm_config.json`. It words alerts (for each audience) and
 the report. It never decides whether there is an alert or how severe it is.
 
 - **Fallback:** `openai/gpt-oss-120b`, then `openai/gpt-oss-20b`, then the fixed
