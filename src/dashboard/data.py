@@ -111,13 +111,5 @@ def alert_text(alert: dict) -> str:
     return text[:1].upper() + text[1:].replace(" uv ", " UV ")
 
 
-def alert_changes(states: list[dict]) -> pd.DataFrame:
-    rows = [{"time": local(s["event_time"]), "change": c["change"],
-             "alert": hazard(c["key"].split(":")[0]),
-             "audience": c["key"].split(":")[-1], "severity": c["severity"]}
-            for s in states for c in s["changes"]]
-    return pd.DataFrame(rows)
-
-
 def read_json(name: str) -> dict:
     return json.loads((ROOT / "docs" / name).read_text(encoding="utf-8"))

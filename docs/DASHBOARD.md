@@ -17,10 +17,14 @@ To see unpublished data, read Hopsworks directly with the keys in `.env`:
 
 | Page | Shows |
 |---|---|
-| Forecast | Active alerts, six forecasts for 24 hours, table, report |
-| Agent activity | Alerts issued, LLM calls with failures, prompts and responses, forecast runs |
-| Models and drift | Live scores, 2026 scores, SHAP, drift checks |
-| Karachi's climate | Figures from `EDA_REPORT.md` |
+| Forecast | Six forecasts for 24 hours, active alerts, SHAP, table, report |
+| Agents | Each step's state, forecast runs, alerts issued, LLM calls, drift checks |
+| Models | Live scores, 2026 retrospective scores, SHAP |
+| Climate | Charts of 2024 and 2025 from `climate.json` (`scripts/climate_json.py`) |
+
+One Streamlit Custom Component draws the four pages: `dashboard/ui/payload.py`
+decides what is shown, `dashboard/ui/web/` draws it, with no build step. Fonts
+are served from `dashboard/static/`.
 
 - Data is kept for 5 minutes. Reading Hopsworks directly takes about 20 seconds.
 - A part that cannot be read is named, or shown with the time it was last read.
@@ -29,6 +33,8 @@ To see unpublished data, read Hopsworks directly with the keys in `.env`:
 - Rain is labelled experimental and never appears as an alert.
 - Alerts come from the newest saved agent state, up to 24 hours old when nothing
   changed. Expired alerts are hidden.
+- An alert keeps the values of the run that recorded it. The page shows when
+  that was and what the latest forecast says for the rest of the alert.
 - SHAP is the overall result; a single forecast is explained only by
   `scripts/explain_champions.py --live`.
 

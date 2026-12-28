@@ -249,7 +249,7 @@ def figures(rows: list[dict], summary: dict, processed: Path, folder: Path) -> l
     keys = sorted(monthly)
     charts["rain_monthly_totals"] = svg.small_multiples(
         "ERA5 monthly rainfall, all downloaded months",
-        "Coverage check only: 2026 is the held-out test year. ERA5 understates local downpours.",
+        "Coverage check only: 2026 is a retrospective period, already inspected. ERA5 understates local downpours.",
         [dict(title="Millimetres per month", labels=[k[2:] for k in keys],
               values=[monthly[k] for k in keys], kind="bar", every=4)], columns=1,
     )

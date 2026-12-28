@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-HAS = all(importlib.util.find_spec(m) for m in ("pandas", "streamlit", "altair"))
+HAS = all(importlib.util.find_spec(m) for m in ("pandas", "streamlit"))
 if HAS:
     import pandas as pd
     from streamlit.testing.v1 import AppTest
@@ -79,18 +79,18 @@ class DashboardTests(unittest.TestCase):
                        "agent_call_log": None, "drift_log": [drift_row(self.now)],
                        "forecast_scores": None}
 
-    def show(self, page, fail=None, **options):
+    def show(self, fail=None, **options):
+        """Run the app and return what it handed to the component."""
         import streamlit as st
 
         st.cache_data.clear()
         found = build(self.tables, self.now, **options)
         with mock.patch.object(data, "load", side_effect=fail, return_value=found):
-            app = AppTest.from_string(f"from dashboard import views\nviews.{page}()",
-                                      default_timeout=30).run()
+            app = AppTest.from_file(str(data.ROOT / "dashboard" / "app.py"),
+                                    default_timeout=30).run()
         self.assertEqual([e.value for e in app.exception], [])
-        return app, " ".join(str(e.value) for kind in (
-            "title", "markdown", "caption", "info", "warning", "error", "metric")
-            for e in app.get(kind))
+        (component,) = app.get("bidi_component")
+        return json.loads(component.proto.json)["payload"]
 
     def tearDown(self):
         import streamlit as st
@@ -98,79 +98,113 @@ class DashboardTests(unittest.TestCase):
         st.cache_data.clear()
         st.cache_resource.clear()
 
-    def test_forecast_page(self):
-        app, text = self.show("forecast")
-        self.assertEqual(len(app.metric), 6)
-        self.assertIn("20.0 to 20.2 °C", text)
-        self.assertIn("up to 2%", text)
-        self.assertIn("Outdoor workers: UV advisory", text)
-        self.assertIn(r"line \$1 \*x\*", text)
-        self.assertNotIn("hours old", text)
+    def test_forecast(self):
+        out = self.show()
+        series = out["forecast"]["series"]
+        self.assertEqual(len(series), 8)
+        temps = series["temp"]["text"]
+        self.assertEqual((min(temps), max(temps)), ("20.0", "20.2"))
+        self.assertEqual(max(series["rain"]["text"]), "2")
+        self.assertEqual(out["alerts"]["items"][0]["title"], "Outdoor workers: UV advisory")
+        # Report text is shown as written, never read as markdown or markup.
+        self.assertEqual(out["report"]["lines"][0]["text"], "Report line $1 *x*.")
+        self.assertFalse(out["forecast"]["stale"])
 
     def test_old_forecast_and_expired_alert(self):
         self.tables["forecast_ledger"] = ledger(self.now - 7 * HOUR)
         self.tables["agent_state"] = [state(self.now, expires_at=self.now.isoformat())]
-        _, text = self.show("forecast")
-        self.assertIn("hours old", text)
-        self.assertNotIn("No alert is active", text)  # nobody has checked since
-        self.assertIn("Alerts have not been checked recently", text)
-        self.assertNotRegex(text.lower(), r"\bsafe\b")
+        out = self.show()
+        self.assertTrue(out["forecast"]["stale"])
+        self.assertEqual(out["alerts"]["items"], [])
+        self.assertFalse(out["alerts"]["checked"])  # nobody has checked since
+        self.assertNotRegex(json.dumps(out).lower(), r"\bsafe\b")
 
     def test_no_active_alert(self):
         self.tables["agent_state"] = [state(self.now, expires_at=self.now.isoformat())]
-        _, text = self.show("forecast")
-        self.assertIn("No alert is active", text)
+        alerts = self.show()["alerts"]
+        self.assertEqual((alerts["items"], alerts["checked"]), ([], True))
 
     def test_missing_metric_is_named(self):
         self.tables["forecast_ledger"] = ledger(self.now, skip=("us_aqi",))
-        app, _ = self.show("forecast")
-        self.assertEqual({m.label: m.value for m in app.metric}["US AQI"], "Not available")
+        out = self.show()
+        self.assertEqual(out["forecast"]["series"]["aqi"]["text"], [None] * 24)
+        self.assertEqual(out["agents"][0]["summary"], "Some inputs missing")
 
     def test_unreadable_tables(self):
-        for page in ("forecast", "activity", "models"):
-            app, text = self.show(page, fail=ConnectionError("key=secret"))
-            self.assertEqual(len(app.error), 1)
-            self.assertNotIn("secret", text)
-            # A failed read must not look like "nothing happened".
-            self.assertNotIn("No alert", text)
-            self.assertNotIn("No LLM call", text)
+        out = self.show(fail=ConnectionError("key=secret"))
+        self.assertEqual([n["level"] for n in out["notices"]], ["error"])
+        self.assertNotIn("secret", json.dumps(out))
+        # A failed read must not look like "nothing happened".
+        self.assertFalse(out["alerts"]["known"])
+        self.assertIsNone(out["calls"])
+        self.assertIsNone(out["changes"])
 
     def test_unreadable_table_is_named_or_kept(self):
         down = tuple(snapshot.DAYS)[:1]
-        app, text = self.show("forecast", down=down)
-        self.assertIn("The forecast could not be read just now", text)
-        self.assertIn("UV advisory", text)
+        out = self.show(down=down)
+        self.assertIn("The forecast could not be read just now.",
+                      [n["text"] for n in out["notices"]])
+        self.assertEqual(len(out["alerts"]["items"]), 1)
         before = build(self.tables, self.now - HOUR)
-        app, text = self.show("forecast", down=down, previous=before)
-        self.assertIn("Showing what was read at", text)
-        self.assertEqual(len(app.metric), 6)
+        out = self.show(down=down, previous=before)
+        self.assertIn("Showing what was read at", out["notices"][0]["text"])
+        self.assertEqual(len(out["forecast"]["hours"]), 24)
 
     def test_last_good_snapshot_is_kept(self):
-        self.show("forecast")
-        app, text = self.show("forecast", fail=ConnectionError("down"))
-        self.assertIn("Showing what was read at", text)
-        self.assertEqual(len(app.metric), 6)
+        self.show()
+        out = self.show(fail=ConnectionError("down"))
+        self.assertIn("Showing what was read at", out["notices"][0]["text"])
+        self.assertEqual(len(out["forecast"]["hours"]), 24)
 
-    def test_activity_page(self):
-        _, text = self.show("activity")
-        self.assertIn("No LLM call in the last 8 days", text)
+    def test_llm_calls(self):
+        self.assertEqual(self.show()["calls"], [])
         self.tables["agent_call_log"] = [call(self.now), call(self.now, "failed")]
-        app, _ = self.show("activity")
-        self.assertEqual([m.value for m in app.metric][1:], ["2", "1"])
+        calls = self.show()["calls"]
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(sum(c["status"] != "ok" for c in calls), 1)
 
-    def test_models_page(self):
-        app, text = self.show("models")
-        self.assertIn("No live scores yet", text)
-        self.assertIn("0 of 1 checks need attention", text)
+    def test_models(self):
+        out = self.show()
+        self.assertEqual(out["scores"]["rows"], [])
+        self.assertEqual((out["drift"]["breach"], len(out["drift"]["rows"])), (0, 1))
+        self.assertTrue(out["shap"])
         self.tables["drift_log"].append(drift_row(self.now, "breach", "us_aqi"))
-        _, text = self.show("models")
-        self.assertIn("1 of 2 checks need attention", text)
+        drift = self.show()["drift"]
+        self.assertEqual((drift["breach"], len(drift["rows"])), (1, 2))
 
-    def test_climate_page_and_empty_tables(self):
-        self.show("climate")
+    def test_climate_and_empty_tables(self):
+        self.assertIsNotNone(self.show()["climate"])
         self.tables = dict.fromkeys(self.tables, [])
-        for page in ("forecast", "activity", "models"):
-            self.show(page)
+        out = self.show()
+        self.assertIsNone(out["forecast"])
+        self.assertEqual(out["runs"], [])
+
+    # -- regressions from the design audit -----------------------------------
+    def test_direct_links_to_every_page(self):
+        """"/forecast" once showed "Page not found": a default page's url_path
+        is not an address."""
+        import streamlit as st
+
+        with mock.patch.object(st, "navigation") as navigation, \
+                mock.patch.object(st, "set_page_config"):
+            AppTest.from_file(str(data.ROOT / "dashboard" / "app.py"),
+                              default_timeout=30).run()
+        pages = navigation.call_args.args[0]
+        routed = {p.url_path for p in pages if not p._default}
+        self.assertLessEqual({"forecast", "activity", "models", "climate", "agents"}, routed)
+
+    def test_values_are_never_cut_off_with_an_ellipsis(self):
+        """At tablet width the temperature range once showed as "11.6 to 23.…"."""
+        css = (data.ROOT / "dashboard" / "ui" / "web" / "style.css").read_text(encoding="utf-8")
+        self.assertNotIn("text-overflow", css)
+
+    def test_2026_is_never_called_held_out_or_unseen_on_screen(self):
+        shown = [*(data.ROOT / "dashboard").rglob("*.js"), *(data.ROOT / "dashboard").rglob("*.py"),
+                 *(data.ROOT / "docs" / "figures").glob("*.svg"),
+                 data.ROOT / "scripts" / "run_eda.py"]
+        for path in shown:
+            self.assertNotRegex(path.read_text(encoding="utf-8").lower(),
+                                r"held[- ]?out|unseen", path.name)
 
     def test_past_scores_match_the_report(self):
         report = (data.ROOT / "docs" / "RETROSPECTIVE_EVALUATION.md").read_text(encoding="utf-8")

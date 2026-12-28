@@ -1,0 +1,2 @@
+sans.woff2: Source Sans, mono.woff2: Source Code Pro (Adobe). SIL Open Font License 1.1,
+https://openfontlicense.org. Copied from the installed Streamlit package.
