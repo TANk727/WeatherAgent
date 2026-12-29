@@ -60,8 +60,8 @@ Open-Meteo can change; its latest-run (day 0) wind bias moved from +0.09 in
 All candidate datasets are kept. The input for each metric is chosen by
 chronological validation on the 2025 folds (see `DATA_CONTRACT.md`).
 
-Note that this comparison included 2026, which is now the held-out test year.
-The choice of `gfs_seamless` as a candidate therefore saw test-year inputs.
+Note that this comparison included 2026, which is now the retrospective test
+period. The choice of `gfs_seamless` as a candidate therefore saw 2026 inputs.
 
 ## Availability rule for lead times
 

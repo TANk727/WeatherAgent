@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="472" height="320" viewBox="0 0 472 320" font-family="Segoe UI, system-ui, sans-serif">
 <rect width="100%" height="100%" fill="#ffffff"/>
 <text x="16.0" y="24.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">ERA5 monthly rainfall, all downloaded months</text>
-<text x="16.0" y="42.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">Coverage check only: 2026 is the held-out test year. ERA5 understates local downpours.</text>
+<text x="16.0" y="42.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">Coverage check only: 2026 is a retrospective period, already inspected. ERA5 understates local downpours.</text>
 <text x="64.0" y="68.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">Millimetres per month</text>
 <line x1="64" x2="440" y1="276.0" y2="276.0" stroke="#e7e7e7"/>
 <text x="58.0" y="280.0" font-size="11" fill="#666666" text-anchor="end" font-weight="normal">0</text>

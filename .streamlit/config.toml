@@ -20,3 +20,7 @@ textColor = "#efefef"
 [client]
 showErrorDetails = "none"
 toolbarMode = "minimal"
+
+[server]
+# serves dashboard/static/ (the fonts)
+enableStaticServing = true
