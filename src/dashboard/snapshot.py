@@ -114,7 +114,8 @@ def build(store, previous: dict | None = None, now=None) -> dict:
                               if n in previous["parts"]})
     if len(failed) == len(DAYS):
         raise RuntimeError("no table could be read")
-    return _clean({"format": FORMAT, "read_at": now, "failed": failed, "parts": parts})
+    return _clean({"format": FORMAT, "read_at": now, "source": "Hopsworks",
+                   "failed": failed, "parts": parts})
 
 
 def dump(snapshot: dict, settings: Settings) -> str:

@@ -9,6 +9,7 @@ const SHELL = () => `<button type="button" class="skip">Skip to content</button>
     <nav aria-label="Pages">${Object.entries(PAGES).map(([k, p]) => `<a href="#${k}">${p[2]}</a>`).join('')}</nav>
     <div class="status"><span class="place">${icon('pin')}Karachi</span><span class="fresh" id="freshness"></span><button type="button" id="theme" class="icon-btn"></button></div>
   </header>
+  <p class="wrap data-source" id="data-source"></p>
   <div class="wrap notices" id="notices" role="status"></div>
   <main id="main" tabindex="-1"></main>
   <footer><p>Weather inputs from GFS and air quality from CAMS, through Open-Meteo.com (CC BY 4.0); contains Copernicus Atmosphere Monitoring Service information. All times are Pakistan time (PKT).</p></footer>
@@ -41,6 +42,7 @@ function render(app, top) {
 function chrome(app) {
   const f = D.forecast;
   $('#freshness').innerHTML = f ? `${icon(f.stale ? 'alert' : 'clock')}Issued ${f.issued_short} PKT${f.stale ? ', out of date' : ''}` : 'No recent forecast';
+  $('#data-source').textContent = D.updated ? `Last updated ${D.updated} PKT. Data source: ${D.source}.` : '';
   $('#notices').innerHTML = D.notices.map(n => `<div class="notice ${n.level}">${icon('alert')}<p>${n.text}</p><button type="button" class="btn" data-retry>Try again</button></div>`).join('');
 }
 

@@ -355,3 +355,4 @@ footer p+p{margin-top:6px}
   .node .badge{grid-column:3;grid-row:1/span 2;margin:0}
 }
 details.more .alert{margin:8px 0 14px}
+.data-source{margin-top:8px;color:var(--muted);font-size:.85rem}

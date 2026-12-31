@@ -417,6 +417,9 @@ def build(found: dict | None, now, *, load_failed: bool = False,
     drift = _drift(parts.get("drift"))
     return _escaped({
         "notices": _notices(found, load_failed),
+        "updated": data.clock(found["read_at"]) if found else None,
+        # Snapshots published before the fallback existed came from Hopsworks.
+        "source": found.get("source", "Hopsworks") if found else None,
         "forecast": forecast, "forecast_known": "forecast" in parts, "alerts": alerts, "report": report, "runs": runs,
         "expected_values": expected, "changes": _changes(states), "calls": _calls(parts.get("calls")),
         "drift": drift, "scores": _scores(parts.get("scores")), "past": _past(),
