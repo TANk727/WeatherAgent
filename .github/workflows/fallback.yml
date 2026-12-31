@@ -1,0 +1,174 @@
+name: Fallback without Hopsworks
+
+# Runs the agents from the private backup repository when Live ingestion fails,
+# and uploads what is waiting once it works again. See docs/FALLBACK.md.
+# Off unless the repository variable BACKUP_REPOSITORY is set.
+on:
+  workflow_run:
+    workflows: ["Live ingestion"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      missed_since:
+        description: "Also read Open-Meteo hours from this UTC time (2026-12-29T03:00+00:00)"
+        default: ""
+
+permissions:
+  contents: read
+
+# One writer of the backup at a time.
+concurrency:
+  group: fallback
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: >-
+      vars.BACKUP_REPOSITORY != '' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.event == 'schedule' ||
+      github.event.workflow_run.event == 'workflow_dispatch')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      snapshot: ${{ steps.handover.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The token is not left on disk; only the last step uses it again.
+      - name: Check out the backup
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.BACKUP_REPOSITORY }}
+          token: ${{ secrets.BACKUP_TOKEN }}
+          path: backup
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements-cloud-train.txt
+            requirements-agents.txt
+            constraints.txt
+      - name: Install CPU PyTorch
+        run: >-
+          python -m pip install --only-binary=:all:
+          torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Install dependencies
+        run: >-
+          python -m pip install --only-binary=:all:
+          -r requirements-cloud-train.txt -r requirements-agents.txt -c constraints.txt
+      - name: Run the agents
+        id: agents
+        run: |
+          args=(backup --snapshot snapshot.json)
+          if [ -n "$SINCE" ]; then args+=(--missed-since "$SINCE"); fi
+          if [ "$LLM" = "enabled" ]; then args+=(--llm); fi
+          python scripts/run_fallback.py "${args[@]}"
+        env:
+          SINCE: ${{ inputs.missed_since }}
+          LLM: ${{ vars.AGENT_LLM }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
+          AQICN_TOKEN: ${{ secrets.AQICN_TOKEN }}
+      - name: Save the backup
+        if: "!cancelled()"
+        run: |
+          cd backup
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Hour without Hopsworks"
+          git push -q "https://x-access-token:${TOKEN}@github.com/${BACKUP}.git" HEAD
+        env:
+          TOKEN: ${{ secrets.BACKUP_TOKEN }}
+          BACKUP: ${{ vars.BACKUP_REPOSITORY }}
+      - name: Hand over the snapshot
+        id: handover
+        if: "!cancelled() && hashFiles('snapshot.json') != '' && vars.DASHBOARD_PUBLISH == 'enabled'"
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-snapshot
+          path: snapshot.json
+          retention-days: 1
+
+  # The same publisher as the hourly agents: no project code, no other secret.
+  publish:
+    needs: run
+    if: "!cancelled() && needs.run.outputs.snapshot == 'true' && github.ref == 'refs/heads/main'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dashboard-snapshot
+          path: site
+      - name: Replace the dashboard-data branch
+        run: |
+          python3 -m json.tool site/snapshot.json > /dev/null
+          cd site
+          git init -q -b dashboard-data
+          git add snapshot.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Dashboard snapshot"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git" dashboard-data:dashboard-data
+        env:
+          TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+
+  sync:
+    if: >-
+      vars.BACKUP_REPOSITORY != '' && github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check out the backup
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.BACKUP_REPOSITORY }}
+          token: ${{ secrets.BACKUP_TOKEN }}
+          path: backup
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements-cloud-train.txt
+            requirements-agents.txt
+            constraints.txt
+      - name: Install CPU PyTorch
+        run: >-
+          python -m pip install --only-binary=:all:
+          torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Install dependencies
+        run: >-
+          python -m pip install --only-binary=:all:
+          -r requirements-cloud-train.txt -r requirements-agents.txt -c constraints.txt
+      - name: Upload what is waiting
+        run: python scripts/run_fallback.py backup --sync
+        env:
+          HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+          HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
+      - name: Save the backup
+        if: "!cancelled()"
+        run: |
+          cd backup
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Uploaded to Hopsworks"
+          git push -q "https://x-access-token:${TOKEN}@github.com/${BACKUP}.git" HEAD
+        env:
+          TOKEN: ${{ secrets.BACKUP_TOKEN }}
+          BACKUP: ${{ vars.BACKUP_REPOSITORY }}
